@@ -57,7 +57,8 @@ v6.3은 구형 모델 중 처음으로, 크기를 맞춘 MLP보다 시드 3개 �
 | `field_net_v5.py`, `field_net_v5_1.py` | v5: 탈출 통로(저랭크 보정), v5.1: 벌점 λ 비교 |
 | `field_net_v6.py` ~ `field_net_v6_3.py` | v6: 구형 모델과 그 개선판 |
 | `test_v6_3_ablation.py` | v6.3 빼기 실험 |
-| `replay_v62.py` | 학습된 v6.2 구가 숫자를 볼 때 신호가 퍼지는 모습을 3D로 다시 보는 HTML(`sphere_replay.html`) 생성 |
+| `replay.py` | 학습된 구(v6.2, v6.3, 이후 버전 공용)가 숫자를 볼 때 신호가 퍼지는 모습을 3D로 다시 보는 HTML 생성. 맨 위 `VERSION`, `STEPS`만 바꾸면 됨 |
+| `replay_v62.py` | v6.2 전용 이전 버전: 학습된 v6.2 구가 숫자를 볼 때 신호가 퍼지는 모습을 3D로 다시 보는 HTML(`sphere_replay.html`) 생성 |
 
 모든 코드에는 줄마다 한국어 주석이 달려 있습니다.
 
@@ -67,7 +68,7 @@ v6.3은 구형 모델 중 처음으로, 크기를 맞춘 MLP보다 시드 3개 �
 pip install torch torchvision          # GPU를 쓰려면 pytorch.org에서 CUDA 버전 설치 명령을 받아 사용
 python field_net_v6_3.py               # v6.3 비교 실험
 python test_v6_3_ablation.py           # 빼기 실험
-python replay_v62.py                   # sphere_replay.html 생성 → 브라우저로 열기 (마우스로 드래그하면 회전)
+python replay.py                       # sphere_replay_v6_3.html 생성 → 브라우저로 열기 (마우스로 드래그하면 회전)
 ```
 
 MNIST 데이터는 처음 실행할 때 `data/` 폴더에 자동으로 받아집니다.
