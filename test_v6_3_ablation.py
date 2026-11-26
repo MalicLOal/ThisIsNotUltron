@@ -332,11 +332,56 @@ def report_activity(model, test):
 # ============================================================
 # 4. 실행
 # ============================================================
+def pad(text, width):
+    # 한글은 화면에서 영어 글자 두 칸을 차지해서, 칸 수를 직접 세어 오른쪽을 공백으로 채움 (표 줄 맞추기용)
+    import unicodedata                                      # 글자가 넓은 글자(한글 등)인지 알려 주는 도구
+    used = sum(2 if unicodedata.east_asian_width(c) in 'WF' else 1 for c in text)   # 화면에서 차지하는 칸 수
+    return text + ' ' * max(0, width - used)                # 모자란 만큼 공백 붙이기
+
+
+def print_summary(results, title, save_as):
+    # v6.3+: 이번에 돌린 모델들의 결과를 마지막에 표 하나로 모아서 보여 주고, 글자 파일로도 저장
+    base = results[0]                                       # 맨 처음 모델(MLP)을 비교 기준으로 씀
+    lines = []                                              # 화면에 찍을 줄들을 모아 둘 목록
+    bar = '=' * 100                                         # 구분선
+    lines += [bar, ' ' + title, bar]                        # 제목
+    lines.append(' ' + pad('모델', 30) + '| ' + pad('파라미터', 9) + '| ' + pad('평균', 7) + '| '
+                 + pad('범위', 14) + '| ' + pad('MLP와 차이', 11) + '| ' + pad('시드별', 22) + '| 판정')   # 표 머리줄
+    lines.append('-' * 100)
+    for r in results:                                       # 모델 하나씩
+        diff = r['mean'] - base['mean']                     # 기준(MLP) 평균과의 차이
+        if r is base:                                       # 기준 모델 자신이면
+            verdict = '기준'
+        elif r['min'] > base['max']:                        # 내 최저점이 기준 최고점보다 높으면 → 범위가 안 겹치게 이김
+            verdict = '이김 (범위 안 겹침)'
+        elif r['max'] < base['min']:                        # 내 최고점이 기준 최저점보다 낮으면 → 확실히 짐
+            verdict = '짐 (범위 안 겹침)'
+        else:                                               # 범위가 겹치면 → 우연일 수도 있어서 비김으로 봄
+            verdict = '비김 (범위 겹침)'
+        lines.append(' ' + pad(r['name'].strip(), 30)       # 모델 이름
+                     + '| ' + pad(f'{r["params"]:,}', 9)    # 파라미터 수 (세 자리마다 쉼표)
+                     + '| ' + pad(f'{r["mean"]:.4f}', 7)    # 평균 정확도
+                     + '| ' + pad(f'{r["min"]:.4f}~{r["max"]:.4f}', 14)   # 범위
+                     + '| ' + pad(f'{diff:+.4f}', 11)       # 기준과 차이 (+면 더 좋음)
+                     + '| ' + pad(' '.join(f'{a:.4f}' for a in r['accs']), 22)   # 시드별 정확도
+                     + '| ' + verdict)                      # 판정
+    lines.append('-' * 100)
+    lines.append(' 판정: 시드별 최저~최고 범위가 맨 위 기준과 안 겹쳐야 "확실히" 이기거나 진 것')   # 판정 기준 설명
+    lines.append(bar)
+    text = '\n'.join(lines)                                 # 줄들을 하나의 글로 합침
+    print('\n' + text)                                      # 화면에 출력
+    with open(save_as, 'w', encoding='utf-8') as f:         # 같은 내용을 파일로 저장 (발표 자료나 GitHub에 붙이기 쉽게)
+        f.write(text + '\n')
+    print(f' → 이 표를 {save_as} 파일에도 저장했어요.')
+
+
 if __name__ == '__main__':
     tf = transforms.ToTensor()
     dataset = getattr(datasets, DATASET)
     train = torch.utils.data.DataLoader(dataset('data', True, tf, download=True), batch_size=128, shuffle=True)
     test  = torch.utils.data.DataLoader(dataset('data', False, tf, download=True), batch_size=1000)
+
+    results = []                                            # v6.3+: 이번 실험 결과를 모아 두는 목록 (마지막 정리 표에 씀)
 
     def compare(name, make_model, show_activity=False):
         # 같은 모델을 시드만 바꿔 여러 번 학습하고, 평균과 범위를 출력
@@ -348,6 +393,8 @@ if __name__ == '__main__':
             accs.append(acc)
             print(f'  {name} seed={seed}: {acc:.4f}')
         print(f'{name} | 파라미터 {p} | 평균 {sum(accs) / len(accs):.4f} | 범위 {min(accs):.4f} ~ {max(accs):.4f}')
+        results.append({'name': name, 'params': p, 'accs': accs,           # v6.3+: 정리 표에 쓰려고 결과 저장
+                        'mean': sum(accs) / len(accs), 'min': min(accs), 'max': max(accs)})
         if show_activity:
             report_activity(model, test)                    # 마지막 시드 모델의 활동 표
         print()
@@ -368,3 +415,5 @@ if __name__ == '__main__':
     print('  구형 v6.1 (겉면 50개 입구 + 휴식기) | 정확도 0.9108')
     print('  v4 K=4    (8,970개)                 | 정확도 0.9676 (시드 3개 평균)')
     print('  구형 v6.2 퍼짐 8번 (38,410개)       | 정확도 0.9625 (시드 3개 평균), 같은 크기 MLP h=48 0.9675')
+
+    print_summary(results, '빼기 실험 결과 정리 (이번 실행)', 'result_ablation_v6_3.txt')   # v6.3+: 이번에 돌린 결과를 맨 마지막에 표로 정리
