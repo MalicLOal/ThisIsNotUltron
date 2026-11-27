@@ -1,5 +1,5 @@
 # ============================================================
-# 차원 바꾸기 실험: 구를 2 / 3 / 4 / 6 / 8차원 공간에 만들면 어떻게 될까?
+# 차원 바꾸기 실험: 구를 4 / 8 / 16차원 공간에 만들면 어떻게 될까? (DIMS로 바꿀 수 있음)
 #
 # 질문: "가까운 것끼리 매끄럽게" 가정이 3차원에서는 너무 강해서 Fashion-MNIST에서 졌던 걸까?
 #       차원을 올리면 "가깝다"의 뜻이 유연해지는데(어떤 축에선 가깝고 어떤 축에선 멂), 그러면 나아질까?
@@ -18,8 +18,8 @@
 #      처음 받는 신호 크기가 3차원과 같아지도록 시작 세기를 맞춤 (실험 B에서 세기 조절이 효과 있었음)
 #
 # 비교하는 모델 (MNIST와 Fashion-MNIST 각각)
-#   MLP h=61 (기준) / 2차원 / 3차원 회전 없음 / 3차원 회전 있음(= 원래 v6.3) / 4차원 / 6차원 / 8차원
-#   * 3차원 회전 있음은 원래 v6.3과 똑같이 만들어서, MNIST 결과가 0.9744 근처로 나오면 코드가 맞다는 확인도 됨
+#   MLP h=61 (기준) / 4차원 / 8차원 / 16차원 / 가장 높은 차원(16차원)과 파라미터를 맞춘 MLP
+#   * DIMS에 3을 넣으면 3차원 회전 없음/있음(= 원래 v6.3)도 같이 돌아감 (회전 있음은 원래 v6.3과 똑같이 만들어짐)
 #
 # 실행: field_net_v6_3.py, test_v6_3_nodes.py, test_v6_3_efficiency.py와 같은 폴더에서
 #       python test_v6_3_dims.py
@@ -32,11 +32,12 @@ import torch.nn as nn                # 신경망 부품
 import torch.nn.functional as F      # relu 같은 함수
 import field_net_v6_3 as M           # v6.3 파일 (노드 배치 함수, 회전 함수, 학습 함수, MLP)
 from test_v6_3_efficiency import compare, table, loaders   # 시드 반복 실행, 정리 표, 데이터 불러오기 재사용
+from test_v6_3_nodes import mlp_params, matching_mlp_width  # MLP 파라미터 계산, 크기 맞춘 MLP 폭 찾기
 
 # --- 실험 설정 ---
 N_NODES = 1280                       # 전체 노드 수 (원래 v6.3과 같음)
 STEPS = 4                            # 퍼짐 횟수
-DIMS = [2, 3, 4, 6, 8]               # 시험할 차원 수
+DIMS = [4, 8, 16]                    # 시험할 차원 수 (3을 넣으면 3차원 회전 없음/있음 두 모델이 같이 돌아감)
 DATASETS = ['MNIST', 'FashionMNIST'] # 시험할 데이터셋 (하나만 보려면 하나만 남기기)
 SAVE_AS = 'result_dims_v6_3.txt'     # 마지막 정리 표를 저장할 파일 이름
 # 시드 수는 test_v6_3_efficiency.py의 SEEDS를 따름 (기본 [0, 1, 2])
@@ -196,18 +197,23 @@ def main():
         train, test = loaders(ds)                               # 데이터 불러오기
         res = []                                                # 이 데이터셋 결과 목록
         compare(res, 'MLP h=61', lambda: M.small_mlp(61), train, test)   # 기준: 원래 v6.3과 같은 크기 MLP
+        big = max(DIMS)                                         # 가장 높은 차원
+        h_big = matching_mlp_width((22 + 4 * big) * N_NODES + 10)   # 그 차원 구와 파라미터 수를 맞춘 MLP 폭
+        if h_big != 61:                                         # 크기가 다르면 그 MLP도 같이 돌림 (공정 비교용)
+            compare(res, f'MLP h={h_big}', lambda: M.small_mlp(h_big), train, test)
         for d in DIMS:                                          # 차원 하나씩
             if d == 3:                                          # 3차원은 회전 없음/있음 둘 다
                 compare(res, '3차원 회전 없음', lambda: SphereFieldNetND(3, rotate=False), train, test)
                 compare(res, '3차원 회전 있음 (원래 v6.3)', lambda: SphereFieldNetND(3, rotate=True), train, test)
             else:
                 compare(res, f'{d}차원', lambda d=d: SphereFieldNetND(d), train, test)
-        ref = '참고: 원래 v6.3 (MNIST) 평균 0.9744 → "3차원 회전 있음"이 이 근처면 코드가 원래와 같다는 확인' \
-              if ds == 'MNIST' else '참고: 지난 실험 Fashion 구형 1,280개 0.8584, MLP h=61 0.8601'
+        ref = '참고: 원래 3차원 v6.3 (MNIST) 평균 0.9744, 범위 0.9722~0.9756' \
+              if ds == 'MNIST' else '참고: 원래 3차원 v6.3 (Fashion) 평균 0.8584, 범위 0.8564~0.8615'
         tables.append(table(f'{ds} 차원별 비교 (노드 {N_NODES:,}개, 퍼짐 {STEPS}번)', res, 'MLP h=61',
                             ['3차원이 아닌 모델은 장 회전 없음, 시작 반경 = 0.25 x √(차원/3), 시작 세기는 3차원과 같은 신호 크기로 맞춤',
                              '파라미터가 차원마다 다름: 노드 하나당 좌표/반경이 차원 수만큼 늘어남',
-                             '볼 점: 차원이 오를수록 정확도가 오르는지 (특히 Fashion), 회전 유무 차이',
+                             f'MLP h={matching_mlp_width((22 + 4 * max(DIMS)) * N_NODES + 10)}은 가장 높은 차원 구와 파라미터 수를 맞춘 MLP',
+                             '볼 점: 차원이 오를수록 정확도가 오르는지 (특히 Fashion), 커진 파라미터만큼 MLP보다 나은지',
                              ref]))
 
     text = '\n\n'.join(tables)                                  # 표들을 빈 줄로 이어 붙임
