@@ -50,7 +50,8 @@ All numbers are test accuracy: mean of 3 seeds (min–max), 5 epochs, Adam lr 3e
 - **More nodes ≠ better on MNIST.** 320, 640, 1,280 and 2,560 nodes all landed around 97.2–97.6%. MNIST looks saturated at this budget.
 - **More steps hurt.** 12 steps drops to 95.88%. Adding a vortex flow that reshuffles neighbors (up to 46% of nearest neighbors change) did not fix this. That points to backprop-through-time signal decay rather than fixed neighborhoods. → [results/flow_v6_3.txt](results/flow_v6_3.txt)
 - **Higher-dimensional "spheres" (4D, 8D, 16D) did not fix Fashion-MNIST.** The 3D space is not the bottleneck.
-- **Suspected Fashion bottleneck: the eyes.** Each eye blob has a single sign, so it only measures average brightness in a patch. It cannot see edges, stripes or texture. v6.4 adds Gabor (striped) eyes to test this.
+- **Suspected Fashion bottleneck: the eyes?** Each eye blob has a single sign, so it only measures average brightness in a patch. v6.4 added Gabor (striped) eyes to test this. In practice they changed almost nothing (Fashion 85.93 vs 85.89 with plain blobs), so the hypothesis is not confirmed yet.
+- **v6.4: a leaky state rescues long recurrence on MNIST.** Keeping ~27% of the previous state each step (learned per node) lifts 12-step MNIST from 95.88% to 97.00%. At 4 steps, v6.4 reaches 97.62% (all 3 seeds above v6.3 rerun in the same session). On Fashion-MNIST, 4-step v6.4 now ties the MLP (85.93 vs 86.01), but 12 steps still collapse (83.14%). → [results/v6_4.txt](results/v6_4.txt)
 
 ## Limitations
 
@@ -66,7 +67,7 @@ All numbers are test accuracy: mean of 3 seeds (min–max), 5 epochs, Adam lr 3e
 |---|---|
 | `field_net.py` … `field_net_v5_1.py` | v1–v5: flat field networks (isotropic → anisotropic fields, excitation/inhibition, image blobs, low-rank escape path) |
 | `field_net_v6.py` … `field_net_v6_3.py` | v6: the sphere and its iterations |
-| `field_net_v6_4.py` | v6.4: Gabor eyes + leaky state + learned step weights (results pending) |
+| `field_net_v6_4.py` | v6.4: Gabor eyes + leaky state + learned step weights |
 | `test_v6_3_ablation.py` | ablation of v6.3's three changes |
 | `test_v6_3_nodes.py` | node-count scaling (320 to 2,560) vs a parameter-matched MLP |
 | `test_v6_3_efficiency.py` | small sphere vs same-size MLP, field-strength scaling, Fashion-MNIST |
