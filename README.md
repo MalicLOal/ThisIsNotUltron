@@ -1,117 +1,95 @@
-# Field Sphere Net (장 연결 구형 신경망)
+# Field Sphere Net
 
-연결마다 가중치를 저장하는 대신 **노드의 위치와 "장(field)"의 모양으로 연결 세기를 계산하는** 실험용 신경망입니다.
-목표는 수십억 개의 파라미터가 없어도 쓸 만한 성능을 내는 새로운 구조를 찾는 것입니다. 지금은 MNIST 손글씨 숫자로 시험하는 단계입니다.
+**English** · [한국어](README.ko.md)
 
-![구조](docs/sphere_structure.svg)
+> **A 12k-parameter network whose connections are never stored beats a same-size MLP on MNIST by 3.2 points (97.33% vs 94.11%, 3 seeds, ranges don't overlap). It nearly matches an MLP with 8× more parameters.**
 
-## 핵심 아이디어
+![Same-size comparison](docs/same_size_comparison.png)
 
-- **장 연결**: 노드 A가 B에 주는 신호의 세기는 A의 장(타원체 모양의 영향 범위)이 B의 위치에 얼마나 겹치는지로 정해집니다. 흥분성 장에서 억제성 장을 뺀 값이 연결 세기가 됩니다.
-  연결을 따로 저장하지 않기 때문에, 파라미터 수가 연결 수(노드²)가 아니라 **노드 수**에 비례합니다.
-- **가정(귀납 편향)**: "가까운 것끼리, 매끄럽게 연결된다." MNIST에서는 이 가정이 도움이 되고, Fashion-MNIST에서는 오히려 손해를 봤습니다.
-- **탈출 통로 (v5)**: 가정이 틀렸을 때를 대비해, 작은 자유 보정 행렬(U·V, 시작값 0)을 덧붙였습니다.
-- **구형 구조 (v6~)**: 노드 1,280개를 구 안에 배치했습니다. 겉면, 중간, 핵심은 노드의 밀도만 다르고 벽은 없습니다.
-  - 노드마다 회전된 타원체 장이 있고, 장의 중심은 노드 위치와 따로 학습되어 손전등처럼 한쪽을 비춥니다.
-  - 신호는 여러 걸음에 걸쳐 파도처럼 퍼집니다.
-  - 노드마다 증폭률(0~2)이 있고, **휴식기(피로)** 가 있습니다. 많이 켜진 노드는 잠시 브레이크가 걸립니다.
+Field Sphere Net is an experimental, non-layered neural network. Nodes sit inside a 3D sphere. Each node carries a learned **field**: a rotated, flashlight-like ellipsoid with an excitatory part and an inhibitory part. The connection from node A to node B is **computed on the fly** from how much A's field overlaps B's position, so it is never stored as a weight.
 
-## 결과 (MNIST, 5 epoch, 시드 3개)
+As a result, **parameters grow with the number of nodes, not the number of connections**. A 1,280-node sphere has about 1.6 million possible connections but only 48,650 parameters.
 
-| 모델 | 파라미터 | 정확도 (평균) | 범위 | 비교 MLP |
+This is an undergraduate research project. It is early and small, and it is honest about where it loses (see [Limitations](#limitations)).
+
+![Structure](docs/sphere_structure_en.svg)
+
+## How it works
+
+1. **Eyes.** Every node looks at the image through its own learned 2D blob. The blob's position, size, angle and strength are all learned.
+2. **Waves.** For a few steps (4 works best), each node sends its activity through its field to the nodes the field covers. Excitation minus inhibition gives the push each receiver gets.
+3. **Refractory fatigue.** Nodes that fired a lot get tired and are braked for a while. This turns a signal that just piles up into a moving wave. Tired nodes also use a narrower field.
+4. **Readout.** The time-averaged state of *all* nodes (surface, middle and core) goes through one linear layer to the class scores.
+
+Surface, middle and core regions differ only in node density. There are no walls between them.
+
+## Results
+
+All numbers are test accuracy: mean of 3 seeds (min–max), 5 epochs, Adam lr 3e-3, batch 128. Every MLP is a one-hidden-layer MLP with its width chosen to match the sphere's parameter count.
+
+### Same parameter budget
+
+| Data | Params | Field Sphere Net | MLP | Verdict |
 |---|---|---|---|---|
-| v4 이미지 장 (K=4) | 8,970 | 0.9676 | – | – |
-| v6 구 (겉면 50개 입구) | – | 0.9042 (seed 0) | – | – |
-| v6.1 + 휴식기 | – | 0.9108 (seed 0) | – | – |
-| v6.2 전체 노드 눈 블롭, 8걸음 | 38,410 | 0.9625 | – | MLP h=48: 0.9675 |
-| **v6.3 4걸음** | 48,650 | **0.9744** | 0.9722 ~ 0.9756 | MLP h=61 (48,505): 0.9683 (0.9650 ~ 0.9712) |
-| v6.3 8걸음 | 48,650 | 0.9730 | 0.9725 ~ 0.9733 | 〃 |
-| v6.3 12걸음 | 48,650 | 0.9588 | 0.9568 ~ 0.9620 | 〃 |
+| MNIST | ~12k | **97.33** (97.32–97.36), 320 nodes | 94.11 (93.18–94.81), h=15 | **win, ranges don't overlap** |
+| MNIST | ~49k | **97.44** (97.22–97.56), 1,280 nodes | 96.83 (96.50–97.12), h=61 | **win, ranges don't overlap** |
+| MNIST | ~97k | 97.60 (97.39–97.82), 2,560 nodes* | 97.41 (97.35–97.50), h=122 | tie (ranges overlap) |
+| Fashion | ~12k | 84.33 (84.08–84.46) | 84.98 (84.23–85.58) | loss |
+| Fashion | ~49k | 85.84 (85.64–86.15) | 86.01 (85.61–86.35) | tie |
+| Fashion | ~97k | 85.14 (84.45–85.79)* | 86.85 (86.50–87.19) | loss |
 
-v6.3은 구형 모델 중 처음으로, 크기를 맞춘 MLP보다 시드 3개 범위가 겹치지 않게 앞섰습니다. 전체 로그는 [results/v6_3_mnist.txt](results/v6_3_mnist.txt)에 있습니다.
+\* For the 2,560-node sphere, the initial field strength is scaled by 1280/N. Without that scaling, training was unstable (96.55–97.89 on MNIST).
 
-### v6.3에서 바뀐 세 가지
-1. 퍼짐 횟수 비교 (4 / 8 / 12걸음)
-2. 겉면만 읽지 않고 **구 전체 노드의 시간 평균**을 읽음
-3. 피곤한 노드일수록 **장이 좁아짐** (넓은 장과 반지름 절반짜리 장을 섞음)
+### What we learned along the way
 
-### 빼기 실험 (ablation)
-`test_v6_3_ablation.py`는 세 가지 변화를 하나씩 빼서 무엇이 성능을 올렸는지 확인합니다. 결과 표: [results/ablation_v6_3.txt](results/ablation_v6_3.txt)
+![Version progress](docs/version_progress.png)
 
-| 모델 | 파라미터 | 정확도 (평균) | 범위 | 전체 v6.3과 차이 |
-|---|---|---|---|---|
-| **전체 v6.3 (4걸음)** | 48,650 | **0.9744** | 0.9722 ~ 0.9756 | – |
-| 1. 퍼짐 횟수 뺌 (8걸음) | 48,650 | 0.9730 | 0.9725 ~ 0.9733 | −0.0014 |
-| 2. 구 전체 읽기 뺌 (겉면만) | 38,410 | 0.9716 | 0.9690 ~ 0.9739 | **−0.0028** |
-| 3. 장 좁아짐 뺌 (넓은 장만) | 48,650 | 0.9731 | 0.9702 ~ 0.9757 | −0.0013 |
-| MLP h=61 | 48,505 | 0.9683 | 0.9650 ~ 0.9712 | −0.0061 |
+(v6 and v6.1 are single-seed runs. v6.2 and v6.3 are 3-seed means.)
 
-- 하나를 뺐을 때 가장 크게 떨어진 것은 **구 전체 읽기**입니다. 다만 겉면만 읽으면 출력층이 작아져 파라미터도 1만 개 줄어들기 때문에, 순수한 효과와 크기 차이가 섞여 있습니다.
-- 그 겉면만 읽는 모델(38,410개)도 같은 크기의 MLP h=48(0.9675)보다 높습니다.
-- 퍼짐 4걸음 대 8걸음, 장 좁아짐 유무는 차이가 작고 범위도 겹쳐서, 아직 효과가 있다고 말하기 어렵습니다.
-- 어느 하나를 빼도 MLP h=61보다는 평균이 높습니다. 구조 자체의 이점은 세 가지 변화 중 하나에만 달려 있지 않습니다.
+- **Ablation (v6.3).** Removing the whole-sphere readout hurt the most (−0.28 points). Removing the narrowing fields or changing 4 steps to 8 changed little. → [results/ablation_v6_3.txt](results/ablation_v6_3.txt)
+- **More nodes ≠ better on MNIST.** 320, 640, 1,280 and 2,560 nodes all landed around 97.2–97.6%. MNIST looks saturated at this budget.
+- **More steps hurt.** 12 steps drops to 95.88%. Adding a vortex flow that reshuffles neighbors (up to 46% of nearest neighbors change) did not fix this. That points to backprop-through-time signal decay rather than fixed neighborhoods. → [results/flow_v6_3.txt](results/flow_v6_3.txt)
+- **Higher-dimensional "spheres" (4D, 8D, 16D) did not fix Fashion-MNIST.** The 3D space is not the bottleneck.
+- **Suspected Fashion bottleneck: the eyes.** Each eye blob has a single sign, so it only measures average brightness in a patch. It cannot see edges, stripes or texture. v6.4 adds Gabor (striped) eyes to test this.
 
-### 노드 수 늘리기 (`test_v6_3_nodes.py`, MNIST)
+## Limitations
 
-| 모델 | 노드 | 파라미터 | 평균 | 범위 |
-|---|---|---|---|---|
-| MLP h=122 | – | 97,000 | 0.9741 | 0.9735 ~ 0.9750 |
-| 구형 v6.3 | 320 | 12,170 | 0.9733 | 0.9732 ~ 0.9736 |
-| 구형 v6.3 | 640 | 24,330 | 0.9751 | 0.9735 ~ 0.9766 |
-| 구형 v6.3 | 1,280 | 48,650 | 0.9744 | 0.9722 ~ 0.9756 |
-| 구형 v6.3 | 2,560 | 97,290 | 0.9718 | 0.9655 ~ 0.9789 |
+- Only MNIST and Fashion-MNIST so far. MNIST is easy, so margins at ~49k params are small.
+- On Fashion-MNIST, the sphere ties or loses to a same-size MLP.
+- Computing fields for all N² pairs makes training slower than an MLP of the same size (about 3× at 1,280 nodes).
+- Long recurrence (12+ steps) degrades with backprop.
+- This is nowhere near a language model. Scaling to language is the long-term goal, not a claim.
 
-- 노드를 늘려도 정확도가 계속 오르지는 않았습니다. MNIST가 쉬워서 97% 근처에서 다 같이 멈춘 것으로 보입니다.
-- 대신 **노드 320개 구(12,170개)가 8배 큰 MLP와 거의 같은 정확도**를 냈고, MLP h=61(48,505개, 0.9683)보다는 범위가 겹치지 않게 높았습니다.
-- 2,560개는 시드별로 크게 흔들렸습니다 (최고 0.9789는 전체 실험 중 최고점). 후속 실험 `test_v6_3_efficiency.py`에서 장 세기를 노드 수에 맞춰 조절해 봅니다.
+## Files
 
-### 효율 확인 (`test_v6_3_efficiency.py`) — 전체 표: [results/efficiency_v6_3.txt](results/efficiency_v6_3.txt)
-
-| 실험 | 구형 | MLP (같은 크기) | 결과 |
-|---|---|---|---|
-| A. MNIST, 약 1.2만 개 | 노드 320: **0.9733** (0.9732~0.9736) | h=15: 0.9411 (0.9318~0.9481) | **+3.2%p, 범위 안 겹치게 이김** |
-| B. MNIST, 약 9.7만 개 | 노드 2,560 + 장 세기 조절: **0.9760** (0.9739~0.9782) | h=122: 0.9741 (0.9735~0.9750) | 비김. 세기 조절 전 0.9718에서 상승, 흔들림 감소 |
-| C. Fashion, 약 1.2만 개 | 노드 320: 0.8433 | h=15: 0.8498 | 짐 (−0.65%p) |
-| C. Fashion, 약 4.9만 개 | 노드 1,280: 0.8584 | h=61: 0.8601 | 비김 (범위 겹침) |
-| C. Fashion, 약 9.7만 개 | 노드 2,560 + 세기 조절: 0.8514 | h=122: 0.8685 | 짐 (−1.71%p) |
-
-- MNIST에서는 작은 구가 같은 크기 MLP를 크게 이깁니다. 이 구조의 가장 강한 결과입니다.
-- Fashion-MNIST에서는 같은 크기 MLP와 비기거나 집니다. "가까운 것끼리 매끄럽게" 가정이 옷 사진의 세밀한 무늬에는 불리했던 v4와 같은 경향입니다.
-
-## 파일
-
-| 파일 | 내용 |
+| File | What it is |
 |---|---|
-| `field_net.py` | v1: 노드 위치 + 등방 가우시안 장 |
-| `field_net_v2.py` | v2: 차원별 반지름, 겹침 적분 |
-| `field_net_v3.py` | v3: 흥분 장 + 억제 장 |
-| `field_net_v4.py`, `field_net_v4_fashion.py` | v4: 픽셀 평면 위 회전 타원 블롭 (MNIST / Fashion) |
-| `field_net_v5.py`, `field_net_v5_1.py` | v5: 탈출 통로(저랭크 보정), v5.1: 벌점 λ 비교 |
-| `field_net_v6.py` ~ `field_net_v6_3.py` | v6: 구형 모델과 그 개선판 |
-| `test_v6_3_ablation.py` | v6.3 빼기 실험 |
-| `test_v6_3_nodes.py` | 노드 수 늘리기 실험 (320~2,560개 + 파라미터를 맞춘 MLP) |
-| `test_v6_3_flow.py` | 흐름 실험 (구 안 소용돌이로 노드가 걸음마다 이동 / 4·12걸음) |
-| `test_v6_3_learning.py` | 학습 방법 비교 (역전파, 짧은 되감기, 즉시 학습, 무작위 피드백 / 6·12걸음) |
-| `test_v6_3_dims.py` | 차원 바꾸기 실험 (4/8/16차원, MNIST와 Fashion) |
-| `test_v6_3_efficiency.py` | 효율 확인 3종: 작은 구 vs 같은 크기 MLP, 큰 구 세기 조절, Fashion-MNIST 크기별 비교 |
-| `replay.py` | 학습된 구(v6.2, v6.3, 이후 버전 공용)가 숫자를 볼 때 신호가 퍼지는 모습을 3D로 다시 보는 HTML 생성. 맨 위 `VERSION`, `STEPS`만 바꾸면 됨 |
-| `replay_v62.py` | v6.2 전용 이전 버전: 학습된 v6.2 구가 숫자를 볼 때 신호가 퍼지는 모습을 3D로 다시 보는 HTML(`sphere_replay.html`) 생성 |
+| `field_net.py` … `field_net_v5_1.py` | v1–v5: flat field networks (isotropic → anisotropic fields, excitation/inhibition, image blobs, low-rank escape path) |
+| `field_net_v6.py` … `field_net_v6_3.py` | v6: the sphere and its iterations |
+| `field_net_v6_4.py` | v6.4: Gabor eyes + leaky state + learned step weights (results pending) |
+| `test_v6_3_ablation.py` | ablation of v6.3's three changes |
+| `test_v6_3_nodes.py` | node-count scaling (320 to 2,560) vs a parameter-matched MLP |
+| `test_v6_3_efficiency.py` | small sphere vs same-size MLP, field-strength scaling, Fashion-MNIST |
+| `test_v6_3_dims.py` | 4D / 8D / 16D spheres |
+| `test_v6_3_flow.py` | vortex flow inside the sphere |
+| `test_v6_3_learning.py` | backprop vs truncated BPTT vs step-local learning vs direct feedback alignment |
+| `replay.py` | records a trained sphere and writes a self-contained 3D HTML replay of the waves |
 
-모든 코드에는 줄마다 한국어 주석이 달려 있습니다.
+Every Python file is commented line by line (in Korean).
 
-## 실행
+## Run it
 
 ```bash
-pip install torch torchvision          # GPU를 쓰려면 pytorch.org에서 CUDA 버전 설치 명령을 받아 사용
-python field_net_v6_3.py               # v6.3 비교 실험
-python test_v6_3_ablation.py           # 빼기 실험
-python replay.py                       # sphere_replay_v6_3.html 생성 → 브라우저로 열기 (마우스로 드래그하면 회전)
+pip install torch torchvision        # use the CUDA command from pytorch.org for GPU
+python field_net_v6_3.py             # v6.3 vs MLP
+python test_v6_3_efficiency.py       # the headline comparison
+python replay.py                     # writes sphere_replay_v6_3.html → open in a browser, drag to rotate
 ```
 
-MNIST 데이터는 처음 실행할 때 `data/` 폴더에 자동으로 받아집니다.
+MNIST and Fashion-MNIST download automatically into `data/`.
 
-## 다음 할 일
-- 빼기 실험 결과 채우기
-- Fashion-MNIST에서 구형 모델 시험
-- 12걸음에서 성능이 떨어지는 원인 찾기 (긴 반복 학습의 어려움으로 추정)
-- 언어(토큰) 입력으로 확장
+## Status
+
+This is an active, solo undergraduate project. Feedback, criticism and ideas are very welcome. Please open an issue.
+
+The code was written with help from Claude (Anthropic).

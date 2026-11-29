@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 420" font-family="sans-serif">
+  <rect width="900" height="420" fill="#ffffff"/>
+  <!-- 입력 이미지 -->
+  <text x="80" y="40" font-size="16" text-anchor="middle" font-weight="bold">1. Input (28×28)</text>
+  <rect x="20" y="60" width="120" height="120" fill="#f1f1f1" stroke="#555"/>
+  <g fill="#333">
+    <rect x="70" y="75" width="14" height="90"/>
+    <rect x="60" y="80" width="14" height="14"/>
+  </g>
+  <text x="80" y="205" font-size="12" text-anchor="middle">Every node looks at the image</text>
+  <text x="80" y="222" font-size="12" text-anchor="middle">through its own "eye" blob</text>
+  <line x1="145" y1="120" x2="255" y2="200" stroke="#888" stroke-width="2" marker-end="url(#a)"/>
+  <defs><marker id="a" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#888"/></marker></defs>
+
+  <!-- 구 -->
+  <text x="420" y="40" font-size="16" text-anchor="middle" font-weight="bold">2. Sphere (1,280 nodes, no walls)</text>
+  <circle cx="420" cy="220" r="160" fill="#e8f1fb" stroke="#4a7ab8" stroke-width="2"/>
+  <circle cx="420" cy="220" r="135" fill="#d5e5f7" stroke="#4a7ab8" stroke-dasharray="4 4"/>
+  <circle cx="420" cy="220" r="80" fill="#bcd5f1" stroke="#4a7ab8" stroke-dasharray="4 4"/>
+  <text x="420" y="78" font-size="12" text-anchor="middle">surface 256 (r = 0.95)</text>
+  <text x="420" y="110" font-size="12" text-anchor="middle">middle 512 (r 0.5–0.9)</text>
+  <text x="420" y="224" font-size="12" text-anchor="middle">core 512 (r 0–0.5)</text>
+  <!-- 노드와 장 -->
+  <circle cx="360" cy="170" r="5" fill="#c0392b"/>
+  <ellipse cx="385" cy="180" rx="40" ry="18" fill="#c0392b" fill-opacity="0.18" transform="rotate(20 385 180)"/>
+  <circle cx="470" cy="270" r="5" fill="#c0392b"/>
+  <ellipse cx="455" cy="250" rx="34" ry="15" fill="#c0392b" fill-opacity="0.18" transform="rotate(-50 455 250)"/>
+  <text x="330" y="330" font-size="11">● node  ⬭ its field (flashlight-like, learned shape)</text>
+
+  <!-- 출력 -->
+  <line x1="585" y1="220" x2="680" y2="220" stroke="#888" stroke-width="2" marker-end="url(#a)"/>
+  <text x="780" y="40" font-size="16" text-anchor="middle" font-weight="bold">3. Output</text>
+  <rect x="690" y="150" width="180" height="140" rx="8" fill="#fff6e5" stroke="#d39b2a"/>
+  <text x="780" y="185" font-size="12" text-anchor="middle">signals spread through fields</text>
+  <text x="780" y="203" font-size="12" text-anchor="middle">like a wave (4–8 steps)</text>
+  <text x="780" y="231" font-size="12" text-anchor="middle">average state of all nodes</text>
+  <text x="780" y="249" font-size="12" text-anchor="middle">→ class 0–9</text>
+  <text x="450" y="405" font-size="12" text-anchor="middle" fill="#555">Connections are not stored: they are computed from node positions + field shapes → parameters scale with nodes, not connections</text>
+</svg>
