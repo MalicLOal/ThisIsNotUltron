@@ -90,6 +90,7 @@ v6.3은 구형 모델 중 처음으로, 크기를 맞춘 MLP보다 시드 3개 �
 | `field_net_v6.py` ~ `field_net_v6_3.py` | v6: 구형 모델과 그 개선판 |
 | `test_v6_3_ablation.py` | v6.3 빼기 실험 |
 | `test_v6_3_nodes.py` | 노드 수 늘리기 실험 (320~2,560개 + 파라미터를 맞춘 MLP) |
+| `test_v6_3_flow.py` | 흐름 실험 (구 안 소용돌이로 노드가 걸음마다 이동 / 4·12걸음) |
 | `test_v6_3_learning.py` | 학습 방법 비교 (역전파, 짧은 되감기, 즉시 학습, 무작위 피드백 / 6·12걸음) |
 | `test_v6_3_dims.py` | 차원 바꾸기 실험 (4/8/16차원, MNIST와 Fashion) |
 | `test_v6_3_efficiency.py` | 효율 확인 3종: 작은 구 vs 같은 크기 MLP, 큰 구 세기 조절, Fashion-MNIST 크기별 비교 |
