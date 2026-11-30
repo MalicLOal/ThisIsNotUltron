@@ -17,7 +17,7 @@
 #
 # 실행: field_net_v6_5.py, field_net_v6_4.py, field_net_v6_3.py, test_v6_3_flow.py,
 #       test_v6_3_nodes.py, test_v6_3_efficiency.py와 같은 폴더에서  python field_net_v6_6.py
-#   → MNIST, Fashion-MNIST에서 MLP / v6.5 / v6.6 (흥분:억제 8:2, 7:3, 5:5)를 12걸음으로 비교
+#   → MNIST, Fashion-MNIST에서 기존 흥분/억제 방식 vs 분리 방식(8:2, 7:3, 5:5)만 12걸음으로 비교
 # ============================================================
 
 import math                          # 로그
@@ -61,28 +61,30 @@ class SphereFieldNet(P.SphereFieldNet):
 
 
 # ============================================================
-# 실행: v6.6 비교 실험 (12걸음, 즉시 학습)
+# 실행: 흥분/억제 방식만 비교 (12걸음, 즉시 학습)
 # ============================================================
 if __name__ == '__main__':
     from test_v6_3_efficiency import compare, table, loaders   # 시드 반복 실행, 정리 표, 데이터 불러오기
 
+    # --- 실험 설정: 흥분/억제 방식만 비교 (다른 조건은 전부 같음) ---
+    DATASETS = ['MNIST', 'FashionMNIST']                     # 하나만 보려면 하나만 남기기
+    RATIOS = [0.2, 0.3, 0.5]                                 # 억제 노드 비율 (0.2 = 흥분 8 : 억제 2)
+    BASE = '기존: 노드마다 흥분+억제'                          # 비교 기준이 되는 기존 방식 이름
+
     tables = []
-    for ds in ['MNIST', 'FashionMNIST']:                     # 숫자, 옷 사진 둘 다
+    for ds in DATASETS:
         print(f'===== {ds} =====\n')
         train, test = loaders(ds)
         res = []
-        compare(res, 'MLP h=61', lambda: small_mlp(61), train, test)
-        compare(res, 'v6.5 (노드마다 흥분+억제)', lambda: SphereFieldNet(inh_ratio=None), train, test)
-        for p in [0.2, 0.3, 0.5]:                            # 억제 노드 비율별로
-            label = f'v6.6 흥분:억제 = {round((1 - p) * 10)}:{round(p * 10)}'
+        compare(res, BASE, lambda: SphereFieldNet(inh_ratio=None), train, test)   # 기존 방식 (= v6.5와 같은 구조)
+        for p in RATIOS:                                     # 분리 방식, 억제 노드 비율별로
+            label = f'분리: 흥분:억제 = {round((1 - p) * 10)}:{round(p * 10)}'
             compare(res, label, lambda p=p: SphereFieldNet(inh_ratio=p), train, test)
-        ref = ('참고 (지난 실험): v6.5 12걸음 0.9763, v6.4 역전파 4걸음 0.9769' if ds == 'MNIST'
-               else '참고 (지난 실험): v6.5 12걸음 0.8584, v6.4 역전파 4걸음 0.8598')
-        tables.append(table(f'{ds}: v6.6 흥분/억제 노드 나누기 (노드 1,280개, 12걸음, 즉시 학습)', res, 'MLP h=61',
-                            ['v6.6 = v6.5 + 노드마다 흥분 장 또는 억제 장 하나만',
-                             'v6.6은 노드당 장이 하나라 파라미터가 v6.5보다 약 9,000개 적음 (MLP h=61보다도 적음)',
-                             '볼 점: 파라미터가 적은데도 v6.5와 비슷하거나 나은지, 어떤 비율이 가장 좋은지',
-                             ref]))
+        tables.append(table(f'{ds}: 흥분/억제 방식 비교 (노드 1,280개, 12걸음, 즉시 학습)', res, BASE,
+                            ['기준 = 기존 방식 (노드 하나가 흥분 장과 억제 장을 둘 다 가짐). 나머지 조건은 전부 같음',
+                             '분리 방식은 노드당 장이 하나라 파라미터가 약 9,000개 적음',
+                             '볼 점: 파라미터가 적은데도 기존과 비슷하거나 나은지, 어떤 비율이 가장 좋은지',
+                             '참고 (지난 실험): MLP h=61은 MNIST 0.9683, Fashion 0.8601']))
     text = '\n\n'.join(tables)
     print('\n' + text)
     with open('result_v6_6.txt', 'w', encoding='utf-8') as f:
