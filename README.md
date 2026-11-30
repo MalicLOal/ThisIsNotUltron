@@ -1,1 +1,101 @@
-# ThisIsNotUltron
+# Field Sphere Net
+
+**English** · [한국어](README.ko.md)
+
+> **A 12k-parameter network whose connections are never stored beats a same-size MLP on MNIST by 3.2 points (97.33% vs 94.11%, 3 seeds, ranges don't overlap). It nearly matches an MLP with 8× more parameters.**
+
+![Same-size comparison](docs/same_size_comparison.png)
+
+Field Sphere Net is an experimental, non-layered neural network. Nodes sit inside a 3D sphere. Each node carries a learned **field**: a rotated, flashlight-like ellipsoid with an excitatory part and an inhibitory part. The connection from node A to node B is **computed on the fly** from how much A's field overlaps B's position, so it is never stored as a weight.
+
+As a result, **parameters grow with the number of nodes, not the number of connections**. A 1,280-node sphere has about 1.6 million possible connections but only 48,650 parameters.
+
+This is an undergraduate research project. It is early and small, and it is honest about where it loses (see [Limitations](#limitations)).
+
+![Structure](docs/sphere_structure_en.svg)
+
+## How it works
+
+1. **Eyes.** Every node looks at the image through its own learned 2D blob. The blob's position, size, angle and strength are all learned.
+2. **Waves.** For a few steps (4 works best), each node sends its activity through its field to the nodes the field covers. Excitation minus inhibition gives the push each receiver gets.
+3. **Refractory fatigue.** Nodes that fired a lot get tired and are braked for a while. This turns a signal that just piles up into a moving wave. Tired nodes also use a narrower field.
+4. **Readout.** The time-averaged state of *all* nodes (surface, middle and core) goes through one linear layer to the class scores.
+
+Surface, middle and core regions differ only in node density. There are no walls between them.
+
+## Results
+
+All numbers are test accuracy: mean of 3 seeds (min–max), 5 epochs, Adam lr 3e-3, batch 128. Every MLP is a one-hidden-layer MLP with its width chosen to match the sphere's parameter count.
+
+### Same parameter budget
+
+| Data | Params | Field Sphere Net | MLP | Verdict |
+|---|---|---|---|---|
+| MNIST | ~12k | **97.33** (97.32–97.36), 320 nodes | 94.11 (93.18–94.81), h=15 | **win, ranges don't overlap** |
+| MNIST | ~49k | **97.44** (97.22–97.56), 1,280 nodes | 96.83 (96.50–97.12), h=61 | **win, ranges don't overlap** |
+| MNIST | ~97k | 97.60 (97.39–97.82), 2,560 nodes* | 97.41 (97.35–97.50), h=122 | tie (ranges overlap) |
+| Fashion | ~12k | 84.33 (84.08–84.46) | 84.98 (84.23–85.58) | loss |
+| Fashion | ~49k | 85.84 (85.64–86.15) | 86.01 (85.61–86.35) | tie |
+| Fashion | ~97k | 85.14 (84.45–85.79)* | 86.85 (86.50–87.19) | loss |
+
+\* For the 2,560-node sphere, the initial field strength is scaled by 1280/N. Without that scaling, training was unstable (96.55–97.89 on MNIST).
+
+### What we learned along the way
+
+![Version progress](docs/version_progress.png)
+
+(v6 and v6.1 are single-seed runs. v6.2 and v6.3 are 3-seed means.)
+
+- **Ablation (v6.3).** Removing the whole-sphere readout hurt the most (−0.28 points). Removing the narrowing fields or changing 4 steps to 8 changed little. → [results/ablation_v6_3.txt](results/ablation_v6_3.txt)
+- **More nodes ≠ better on MNIST.** 320, 640, 1,280 and 2,560 nodes all landed around 97.2–97.6%. MNIST looks saturated at this budget.
+- **Long recurrence was a backprop problem, and step-local learning fixes it.** At 12 steps, full backprop-through-time drops to 95.62%. Cutting the gradient at every step (each step learns only from its own direct contribution to the readout, no rewinding) gives **97.58%** (97.54–97.66), which is better than any 6-step method. Truncating to 2 steps gives 97.49%. Direct feedback alignment (fixed random feedback) does not collapse either, but stays at MLP level (96.67%). → [results/learning_v6_3.txt](results/learning_v6_3.txt)
+- **v6.5 = v6.4 + step-local learning.** Long recurrence no longer collapses on either dataset. Fashion-MNIST at 12 steps goes from 83.14% (backprop) to 85.84%, and 24 steps holds at 85.88% (MNIST: 97.63% at 12 steps, 97.58% at 24). It ties the MLP on Fashion but does not beat it. At 4 steps, full backprop is still slightly better (MNIST 97.69% vs 97.53%). → [results/v6_5.txt](results/v6_5.txt)
+- **More steps hurt (with full backprop).** 12 steps drops to 95.88%. Adding a vortex flow that reshuffles neighbors (up to 46% of nearest neighbors change) did not fix this. That points to backprop-through-time signal decay rather than fixed neighborhoods. → [results/flow_v6_3.txt](results/flow_v6_3.txt)
+- **Higher-dimensional "spheres" (4D, 8D, 16D) did not fix Fashion-MNIST.** The 3D space is not the bottleneck.
+- **Suspected Fashion bottleneck: the eyes?** Each eye blob has a single sign, so it only measures average brightness in a patch. v6.4 added Gabor (striped) eyes to test this. In practice they changed almost nothing (Fashion 85.93 vs 85.89 with plain blobs), so the hypothesis is not confirmed yet.
+- **v6.4: a leaky state rescues long recurrence on MNIST.** Keeping ~27% of the previous state each step (learned per node) lifts 12-step MNIST from 95.88% to 97.00%. At 4 steps, v6.4 reaches 97.62% (all 3 seeds above v6.3 rerun in the same session). On Fashion-MNIST, 4-step v6.4 now ties the MLP (85.93 vs 86.01), but 12 steps still collapse (83.14%). → [results/v6_4.txt](results/v6_4.txt)
+
+## Limitations
+
+- Only MNIST and Fashion-MNIST so far. MNIST is easy, so margins at ~49k params are small.
+- On Fashion-MNIST, the sphere ties or loses to a same-size MLP.
+- Computing fields for all N² pairs makes training slower than an MLP of the same size (about 3× at 1,280 nodes).
+- Long recurrence (12+ steps) degrades with full backprop. Step-local learning removes the collapse, but longer thinking does not (yet) add accuracy.
+- This is nowhere near a language model. Scaling to language is the long-term goal, not a claim.
+
+## Files
+
+| File | What it is |
+|---|---|
+| `field_net.py` … `field_net_v5_1.py` | v1–v5: flat field networks (isotropic → anisotropic fields, excitation/inhibition, image blobs, low-rank escape path) |
+| `field_net_v6.py` … `field_net_v6_3.py` | v6: the sphere and its iterations |
+| `field_net_v6_4.py` | v6.4: Gabor eyes + leaky state + learned step weights |
+| `field_net_v6_5.py` | v6.5: v6.4 + step-local learning (no backprop through time); 4 / 12 / 24 steps |
+| `field_net_v6_6.py` | v6.6: v6.5 + separate excitatory / inhibitory nodes (Dale's principle), 12 steps (not run yet) |
+| `test_v6_4_dale.py` | separate excitatory / inhibitory nodes (Dale's principle), 8:2, 7:3, 5:5 |
+| `test_v6_3_ablation.py` | ablation of v6.3's three changes |
+| `test_v6_3_nodes.py` | node-count scaling (320 to 2,560) vs a parameter-matched MLP |
+| `test_v6_3_efficiency.py` | small sphere vs same-size MLP, field-strength scaling, Fashion-MNIST |
+| `test_v6_3_dims.py` | 4D / 8D / 16D spheres |
+| `test_v6_3_flow.py` | vortex flow inside the sphere |
+| `test_v6_3_learning.py` | backprop vs truncated BPTT vs step-local learning vs direct feedback alignment |
+| `replay.py` | records a trained sphere and writes a self-contained 3D HTML replay of the waves |
+
+Every Python file is commented line by line (in Korean).
+
+## Run it
+
+```bash
+pip install torch torchvision        # use the CUDA command from pytorch.org for GPU
+python field_net_v6_3.py             # v6.3 vs MLP
+python test_v6_3_efficiency.py       # the headline comparison
+python replay.py                     # writes sphere_replay_v6_3.html → open in a browser, drag to rotate
+```
+
+MNIST and Fashion-MNIST download automatically into `data/`.
+
+## Status
+
+This is an active, solo undergraduate project. Feedback, criticism and ideas are very welcome. Please open an issue.
+
+The code was written with help from Claude (Anthropic).

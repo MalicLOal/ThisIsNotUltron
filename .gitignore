@@ -1,0 +1,7 @@
+data/
+*.pt
+__pycache__/
+*.pyc
+.ipynb_checkpoints/
+result_*.txt
+progress_log.txt
