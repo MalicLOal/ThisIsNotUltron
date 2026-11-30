@@ -73,6 +73,20 @@ def compare(results, name, make_model, train, test):
     print(f'{name} | 파라미터 {p:,} | 평균 {mean:.4f} | 범위 {min(accs):.4f} ~ {max(accs):.4f}\n')
     results.append({'name': name, 'params': p, 'accs': accs, 'mean': mean,
                     'min': min(accs), 'max': max(accs), 'sec': sum(secs) / len(secs)})   # 정리 표에 쓸 결과
+    save_progress(f'{name} | 파라미터 {p:,} | 평균 {mean:.4f} | 범위 {min(accs):.4f} ~ {max(accs):.4f} | 시드별 '
+                  + ' '.join(f'{a:.4f}' for a in accs))     # 모델 하나 끝날 때마다 바로 파일에 적어 둠 (중간에 끊겨도 남게)
+
+
+def save_progress(line):
+    # 결과 한 줄을 progress_log.txt 끝에 덧붙임. 구글 드라이브가 연결돼 있으면 드라이브에도 같이 적음
+    import os, time                                 # 폴더 확인, 시각
+    stamp = time.strftime('%m-%d %H:%M')            # 적은 시각 (예: 11-30 17:55)
+    targets = ['progress_log.txt']                  # 지금 폴더
+    if os.path.isdir('/content/drive/MyDrive'):     # Colab에서 구글 드라이브를 연결했으면
+        targets.append('/content/drive/MyDrive/progress_log.txt')   # 드라이브에도 (런타임이 바뀌어도 안 지워짐)
+    for path in targets:
+        with open(path, 'a', encoding='utf-8') as f:   # 'a' = 이어서 쓰기 (지우지 않음)
+            f.write(f'[{stamp}] {line}\n')
 
 
 def table(title, results, base_name, notes):
