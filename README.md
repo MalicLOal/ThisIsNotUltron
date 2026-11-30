@@ -48,7 +48,8 @@ All numbers are test accuracy: mean of 3 seeds (min–max), 5 epochs, Adam lr 3e
 
 - **Ablation (v6.3).** Removing the whole-sphere readout hurt the most (−0.28 points). Removing the narrowing fields or changing 4 steps to 8 changed little. → [results/ablation_v6_3.txt](results/ablation_v6_3.txt)
 - **More nodes ≠ better on MNIST.** 320, 640, 1,280 and 2,560 nodes all landed around 97.2–97.6%. MNIST looks saturated at this budget.
-- **More steps hurt.** 12 steps drops to 95.88%. Adding a vortex flow that reshuffles neighbors (up to 46% of nearest neighbors change) did not fix this. That points to backprop-through-time signal decay rather than fixed neighborhoods. → [results/flow_v6_3.txt](results/flow_v6_3.txt)
+- **Long recurrence was a backprop problem, and step-local learning fixes it.** At 12 steps, full backprop-through-time drops to 95.62%. Cutting the gradient at every step (each step learns only from its own direct contribution to the readout, no rewinding) gives **97.58%** (97.54–97.66), which is better than any 6-step method. Truncating to 2 steps gives 97.49%. Direct feedback alignment (fixed random feedback) does not collapse either, but stays at MLP level (96.67%). → [results/learning_v6_3.txt](results/learning_v6_3.txt)
+- **More steps hurt (with full backprop).** 12 steps drops to 95.88%. Adding a vortex flow that reshuffles neighbors (up to 46% of nearest neighbors change) did not fix this. That points to backprop-through-time signal decay rather than fixed neighborhoods. → [results/flow_v6_3.txt](results/flow_v6_3.txt)
 - **Higher-dimensional "spheres" (4D, 8D, 16D) did not fix Fashion-MNIST.** The 3D space is not the bottleneck.
 - **Suspected Fashion bottleneck: the eyes?** Each eye blob has a single sign, so it only measures average brightness in a patch. v6.4 added Gabor (striped) eyes to test this. In practice they changed almost nothing (Fashion 85.93 vs 85.89 with plain blobs), so the hypothesis is not confirmed yet.
 - **v6.4: a leaky state rescues long recurrence on MNIST.** Keeping ~27% of the previous state each step (learned per node) lifts 12-step MNIST from 95.88% to 97.00%. At 4 steps, v6.4 reaches 97.62% (all 3 seeds above v6.3 rerun in the same session). On Fashion-MNIST, 4-step v6.4 now ties the MLP (85.93 vs 86.01), but 12 steps still collapse (83.14%). → [results/v6_4.txt](results/v6_4.txt)
@@ -58,7 +59,7 @@ All numbers are test accuracy: mean of 3 seeds (min–max), 5 epochs, Adam lr 3e
 - Only MNIST and Fashion-MNIST so far. MNIST is easy, so margins at ~49k params are small.
 - On Fashion-MNIST, the sphere ties or loses to a same-size MLP.
 - Computing fields for all N² pairs makes training slower than an MLP of the same size (about 3× at 1,280 nodes).
-- Long recurrence (12+ steps) degrades with backprop.
+- Long recurrence (12+ steps) degrades with full backprop. Step-local learning holds up on MNIST but is not yet tested on Fashion-MNIST.
 - This is nowhere near a language model. Scaling to language is the long-term goal, not a claim.
 
 ## Files
