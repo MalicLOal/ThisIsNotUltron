@@ -52,6 +52,7 @@ All numbers are test accuracy: mean of 3 seeds (min–max), 5 epochs, Adam lr 3e
 ![Learning methods vs steps](docs/learning_steps.png)
 
 - **v6.5 = v6.4 + step-local learning.** Long recurrence no longer collapses on either dataset. Fashion-MNIST at 12 steps goes from 83.14% (backprop) to 85.84%, and 24 steps holds at 85.88% (MNIST: 97.63% at 12 steps, 97.58% at 24). It ties the MLP on Fashion but does not beat it. At 4 steps, full backprop is still slightly better (MNIST 97.69% vs 97.53%). → [results/v6_5.txt](results/v6_5.txt)
+- **v6.6: separate excitatory and inhibitory nodes (Dale's principle).** Giving each node only one kind of field (8:2 excitatory:inhibitory, like cortex) matches the two-field version with **17% fewer parameters** (43.5k vs 52.5k) and ~25% faster training: MNIST 97.67% vs 97.60%, Fashion 85.85% vs 85.91% (ties). With fewer parameters than the 48.5k MLP, it still beats it on MNIST with non-overlapping ranges (97.54–97.77 vs 96.50–97.12) and ties on Fashion. The ratio (8:2, 7:3, 5:5) barely matters. → [results/v6_6.txt](results/v6_6.txt)
 - **More steps hurt (with full backprop).** 12 steps drops to 95.88%. Adding a vortex flow that reshuffles neighbors (up to 46% of nearest neighbors change) did not fix this. That points to backprop-through-time signal decay rather than fixed neighborhoods. → [results/flow_v6_3.txt](results/flow_v6_3.txt)
 - **Higher-dimensional "spheres" (4D, 8D, 16D) did not fix Fashion-MNIST.** The 3D space is not the bottleneck.
 - **Suspected Fashion bottleneck: the eyes?** Each eye blob has a single sign, so it only measures average brightness in a patch. v6.4 added Gabor (striped) eyes to test this. In practice they changed almost nothing (Fashion 85.93 vs 85.89 with plain blobs), so the hypothesis is not confirmed yet.
@@ -73,7 +74,7 @@ All numbers are test accuracy: mean of 3 seeds (min–max), 5 epochs, Adam lr 3e
 | `field_net_v6.py` … `field_net_v6_3.py` | v6: the sphere and its iterations |
 | `field_net_v6_4.py` | v6.4: Gabor eyes + leaky state + learned step weights |
 | `field_net_v6_5.py` | v6.5: v6.4 + step-local learning (no backprop through time); 4 / 12 / 24 steps |
-| `field_net_v6_6.py` | v6.6: v6.5 + separate excitatory / inhibitory nodes (Dale's principle), 12 steps (not run yet) |
+| `field_net_v6_6.py` | v6.6: v6.5 + separate excitatory / inhibitory nodes (Dale's principle), 12 steps |
 | `test_v6_4_dale.py` | separate excitatory / inhibitory nodes (Dale's principle), 8:2, 7:3, 5:5 |
 | `test_v6_3_ablation.py` | ablation of v6.3's three changes |
 | `test_v6_3_nodes.py` | node-count scaling (320 to 2,560) vs a parameter-matched MLP |
