@@ -94,6 +94,17 @@ python replay.py                     # writes sphere_replay_v6_3.html → open i
 
 MNIST and Fashion-MNIST download automatically into `data/`.
 
+## Help wanted
+
+I'm an undergraduate with one consumer GPU, so I can only test small models on small datasets. If any of these interest you, issues, PRs and forks are all very welcome:
+
+- **Stronger baselines.** A small CNN and longer training (15–20 epochs) for both the sphere and the MLP. Is the MNIST advantage real, or does it disappear?
+- **The Fashion-MNIST ceiling.** Every variant lands at 85.5–86%, tied with a same-size MLP. Gabor eyes, 4/8/16-D spaces and flow did not move it. What is the real bottleneck?
+- **Cheaper fields.** Field overlaps are computed for all N² pairs. A cutoff radius or a spatial index could make large spheres affordable.
+- **Learning rules.** Step-local learning beats backprop-through-time at 12+ steps. e-prop or equilibrium propagation might fit the sphere even better.
+- **Language.** Can a sphere that receives one token per step learn something like TinyStories? (Long-term goal.)
+- **Prior work.** This looks related to RBF/kernel attention, neural fields, and HyperNEAT-style indirect encodings. Pointers are appreciated.
+
 ## Status
 
 This is an active, solo undergraduate project. Feedback, criticism and ideas are very welcome. Please open an issue.
