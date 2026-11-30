@@ -71,6 +71,7 @@ All numbers are test accuracy: mean of 3 seeds (min–max), 5 epochs, Adam lr 3e
 | `field_net_v6.py` … `field_net_v6_3.py` | v6: the sphere and its iterations |
 | `field_net_v6_4.py` | v6.4: Gabor eyes + leaky state + learned step weights |
 | `field_net_v6_5.py` | v6.5: v6.4 + step-local learning (no backprop through time); 4 / 12 / 24 steps |
+| `field_net_v6_6.py` | v6.6: v6.5 + separate excitatory / inhibitory nodes (Dale's principle), 12 steps |
 | `test_v6_4_dale.py` | separate excitatory / inhibitory nodes (Dale's principle), 8:2, 7:3, 5:5 |
 | `test_v6_3_ablation.py` | ablation of v6.3's three changes |
 | `test_v6_3_nodes.py` | node-count scaling (320 to 2,560) vs a parameter-matched MLP |
