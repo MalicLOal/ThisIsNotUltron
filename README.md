@@ -55,13 +55,19 @@ All numbers are test accuracy: mean of 3 seeds (min–max), 5 epochs, Adam lr 3e
 - **v6.6: separate excitatory and inhibitory nodes (Dale's principle).** Giving each node only one kind of field (8:2 excitatory:inhibitory, like cortex) matches the two-field version with **17% fewer parameters** (43.5k vs 52.5k) and ~25% faster training: MNIST 97.67% vs 97.60%, Fashion 85.85% vs 85.91% (ties). With fewer parameters than the 48.5k MLP, it still beats it on MNIST with non-overlapping ranges (97.54–97.77 vs 96.50–97.12) and ties on Fashion. The ratio (8:2, 7:3, 5:5) barely matters. → [results/v6_6.txt](results/v6_6.txt)
 - **More steps hurt (with full backprop).** 12 steps drops to 95.88%. Adding a vortex flow that reshuffles neighbors (up to 46% of nearest neighbors change) did not fix this. That points to backprop-through-time signal decay rather than fixed neighborhoods. → [results/flow_v6_3.txt](results/flow_v6_3.txt)
 - **Higher-dimensional "spheres" make Fashion-MNIST worse, not better.** 4D 85.99%, 8D 85.09%, 16D 83.20% (single seed), even though 16D has twice the parameters; a same-size MLP gets 86.96%. As dimensions grow, every node becomes roughly equally far from every other, the fields lose their local structure, and accuracy drops. A low-dimensional space (3–4D) seems to be a useful prior, not the bottleneck. → [results/dims_v6_3.txt](results/dims_v6_3.txt)
-- **Suspected Fashion bottleneck: the eyes?** Each eye blob has a single sign, so it only measures average brightness in a patch. v6.4 added Gabor (striped) eyes to test this. In practice they changed almost nothing (Fashion 85.93 vs 85.89 with plain blobs), so the hypothesis is not confirmed yet.
+- **Suspected Fashion bottleneck: the eyes?** Each eye blob has a single sign, so it only measures average brightness in a patch. v6.4 added Gabor (striped) eyes to test this. In practice they changed almost nothing (Fashion 85.93 vs 85.89 with plain blobs), so the hypothesis is not confirmed yet. **Correction (overnight run 1):** inspecting the trained eyes showed 0% of nodes ever formed a stripe (the starting frequency was too low and barely moved), so the Gabor idea was never actually tested. A retest with dense starting stripes is queued (`run_overnight2.py`).
+- **Overnight run 1 (`run_overnight.py`).** → [results/overnight_1.txt](results/overnight_1.txt)
+  - **The "86% Fashion wall" was mostly under-training.** At 20 epochs, v6.6 reaches Fashion 88.28% (MLP h=61 87.94%, tie) and MNIST **98.53%** vs MLP 97.36% (win) and a same-size small CNN 98.72%, without any convolution. The sphere gains more from longer training than the MLP does.
+  - Fashion results vary a lot across seeds (87.36–89.29%); the best seed is close to the CNN's worst (89.39%).
+  - A 320-node v6.6 (10.9k params) beats a same-size MLP on MNIST by 3.6 points (97.38% vs 93.75%) and now edges it on Fashion (84.80% vs 84.03%, overlapping ranges).
+  - Multi-channel nodes (each node holds several numbers) did not beat simply adding nodes at the same parameter count.
+  - Small CNN (42k params, 5 epochs): MNIST 98.75%, Fashion 88.66%.
 - **v6.4: a leaky state rescues long recurrence on MNIST.** Keeping ~27% of the previous state each step (learned per node) lifts 12-step MNIST from 95.88% to 97.00%. At 4 steps, v6.4 reaches 97.62% (all 3 seeds above v6.3 rerun in the same session). On Fashion-MNIST, 4-step v6.4 now ties the MLP (85.93 vs 86.01), but 12 steps still collapse (83.14%). → [results/v6_4.txt](results/v6_4.txt)
 
 ## Limitations
 
 - Only MNIST and Fashion-MNIST so far. MNIST is easy, so margins at ~49k params are small.
-- On Fashion-MNIST, the sphere ties or loses to a same-size MLP.
+- On Fashion-MNIST, the sphere ties a same-size MLP and stays below a same-size small CNN (88.3% vs 89.7% at 20 epochs), with large seed-to-seed variance.
 - Computing fields for all N² pairs makes training slower than an MLP of the same size (about 3× at 1,280 nodes).
 - Long recurrence (12+ steps) degrades with full backprop. Step-local learning removes the collapse, but longer thinking does not (yet) add accuracy.
 - This is nowhere near a language model. Scaling to language is the long-term goal, not a claim.
