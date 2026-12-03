@@ -80,19 +80,22 @@ All numbers are test accuracy: mean of 3 seeds (min–max), 5 epochs, Adam lr 3e
 
 | File | What it is |
 |---|---|
-| `field_net.py` … `field_net_v5_1.py` | v1–v5: flat field networks (isotropic → anisotropic fields, excitation/inhibition, image blobs, low-rank escape path) |
-| `field_net_v6.py` … `field_net_v6_3.py` | v6: the sphere and its iterations |
+| **`make_viewer.py`** | **Live viewer.** Draw a digit (or pick a test image) and watch the sphere's nodes light up step by step in 3D while the answer forms. Writes a self-contained `viewer.html`; the model runs in the browser (template: `viewer_template.html`) |
+| `field_net_v6_6.py` | v6.6 (current model): separate excitatory / inhibitory nodes (Dale's principle), 12 steps, step-local learning |
+| `field_net_v6_5.py` | v6.5: v6.4 + step-local learning (no backprop through time) |
 | `field_net_v6_4.py` | v6.4: Gabor eyes + leaky state + learned step weights |
-| `field_net_v6_5.py` | v6.5: v6.4 + step-local learning (no backprop through time); 4 / 12 / 24 steps |
-| `field_net_v6_6.py` | v6.6: v6.5 + separate excitatory / inhibitory nodes (Dale's principle), 12 steps |
-| `test_v6_4_dale.py` | separate excitatory / inhibitory nodes (Dale's principle), 8:2, 7:3, 5:5 |
-| `test_v6_3_ablation.py` | ablation of v6.3's three changes |
-| `test_v6_3_nodes.py` | node-count scaling (320 to 2,560) vs a parameter-matched MLP |
+| `field_net_v6_3.py` | v6.3: the backbone (node layout, fields, training loop) |
+| `run_overnight.py` | overnight run 1: small sphere, CNN baseline, Gabor check, multi-channel nodes, 20 epochs |
+| `run_overnight2.py` | overnight run 2: cosine LR schedule, Gabor retest, small sphere at 20 epochs |
 | `test_v6_3_efficiency.py` | small sphere vs same-size MLP, field-strength scaling, Fashion-MNIST |
-| `test_v6_3_dims.py` | 4D / 8D / 16D spheres |
-| `test_v6_3_flow.py` | vortex flow inside the sphere |
+| `test_v6_3_nodes.py` | node-count scaling (320 to 2,560) vs a parameter-matched MLP |
 | `test_v6_3_learning.py` | backprop vs truncated BPTT vs step-local learning vs direct feedback alignment |
-| `replay.py` | records a trained sphere and writes a self-contained 3D HTML replay of the waves |
+| `test_v6_3_flow.py` | vortex flow inside the sphere |
+| `test_v6_3_dims.py` | 4D / 8D / 16D spheres |
+| `test_v6_3_ablation.py` | ablation of v6.3's three changes |
+| `replay.py` | older replay page (10 fixed digits); superseded by `make_viewer.py` |
+| `results/` | all result tables |
+| `legacy/` | v1–v6.2 and other earlier versions |
 
 Every Python file is commented line by line (in Korean).
 
@@ -100,9 +103,8 @@ Every Python file is commented line by line (in Korean).
 
 ```bash
 pip install torch torchvision        # use the CUDA command from pytorch.org for GPU
-python field_net_v6_3.py             # v6.3 vs MLP
-python test_v6_3_efficiency.py       # the headline comparison
-python replay.py                     # writes sphere_replay_v6_3.html → open in a browser, drag to rotate
+python make_viewer.py                # writes viewer.html → open it in a browser
+python run_overnight2.py             # rerun the latest experiments
 ```
 
 MNIST and Fashion-MNIST download automatically into `data/`.

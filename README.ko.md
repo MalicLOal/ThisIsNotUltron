@@ -149,37 +149,34 @@ v6.3은 구형 모델 중 처음으로, 크기를 맞춘 MLP보다 시드 3개 �
 
 | 파일 | 내용 |
 |---|---|
-| `field_net.py` | v1: 노드 위치 + 등방 가우시안 장 |
-| `field_net_v2.py` | v2: 차원별 반지름, 겹침 적분 |
-| `field_net_v3.py` | v3: 흥분 장 + 억제 장 |
-| `field_net_v4.py`, `field_net_v4_fashion.py` | v4: 픽셀 평면 위 회전 타원 블롭 (MNIST / Fashion) |
-| `field_net_v5.py`, `field_net_v5_1.py` | v5: 탈출 통로(저랭크 보정), v5.1: 벌점 λ 비교 |
-| `field_net_v6.py` ~ `field_net_v6_3.py` | v6: 구형 모델과 그 개선판 |
-| `test_v6_3_ablation.py` | v6.3 빼기 실험 |
-| `test_v6_3_nodes.py` | 노드 수 늘리기 실험 (320~2,560개 + 파라미터를 맞춘 MLP) |
+| **`make_viewer.py`** | **실시간 뷰어 만들기.** 직접 그린 숫자나 시험 이미지를 넣으면 구 안의 노드가 걸음마다 켜지는 모습과 답이 정해지는 과정을 3D로 보여 주는 `viewer.html` 생성 (틀: `viewer_template.html`) |
+| `field_net_v6_6.py` | v6.6 (지금 모델): 흥분/억제 노드 나누기 (데일의 원리), 12걸음, 즉시 학습 |
 | `field_net_v6_5.py` | v6.5: v6.4 + 즉시 학습 (되감기 없음), 4·12·24걸음 비교 |
-| `field_net_v6_6.py` | v6.6: v6.5 + 흥분/억제 노드 나누기 (데일의 원리), 12걸음 |
-| `test_v6_4_dale.py` | 흥분 노드/억제 노드 나누기 실험 (데일의 원리, 8:2·7:3·5:5 / 4·12걸음) |
-| `test_v6_3_flow.py` | 흐름 실험 (구 안 소용돌이로 노드가 걸음마다 이동 / 4·12걸음) |
 | `field_net_v6_4.py` | v6.4: 줄무늬 눈(가보르) + 이전 상태 일부 유지 + 걸음별 가중치 |
-| `test_v6_3_learning.py` | 학습 방법 비교 (역전파, 짧은 되감기, 즉시 학습, 무작위 피드백 / 6·12걸음) |
-| `test_v6_3_dims.py` | 차원 바꾸기 실험 (4/8/16차원, MNIST와 Fashion) |
-| `test_v6_3_efficiency.py` | 효율 확인 3종: 작은 구 vs 같은 크기 MLP, 큰 구 세기 조절, Fashion-MNIST 크기별 비교 |
-| `replay.py` | 학습된 구(v6.2, v6.3, 이후 버전 공용)가 숫자를 볼 때 신호가 퍼지는 모습을 3D로 다시 보는 HTML 생성. 맨 위 `VERSION`, `STEPS`만 바꾸면 됨 |
-| `replay_v62.py` | v6.2 전용 이전 버전: 학습된 v6.2 구가 숫자를 볼 때 신호가 퍼지는 모습을 3D로 다시 보는 HTML(`sphere_replay.html`) 생성 |
+| `field_net_v6_3.py` | v6.3: 지금 모델의 뼈대 (노드 배치, 장 계산, 학습 함수) |
+| `run_overnight.py` | 밤샘 실험 1탄: 작은 구, CNN 기준선, 줄무늬 눈 점검, 다채널 노드, 20바퀴 학습 |
+| `run_overnight2.py` | 밤샘 실험 2탄: 학습률 일정(코사인), 줄무늬 눈 재시험, 작은 구 20바퀴 |
+| `test_v6_3_efficiency.py` | 효율 확인: 작은 구 vs 같은 크기 MLP, 큰 구 세기 조절, Fashion 크기별 비교 |
+| `test_v6_3_nodes.py` | 노드 수 늘리기 (320~2,560개 + 파라미터를 맞춘 MLP) |
+| `test_v6_3_learning.py` | 학습 방법 비교 (역전파, 짧은 되감기, 즉시 학습, 무작위 피드백) |
+| `test_v6_3_flow.py` | 흐름 실험 (구 안 소용돌이로 노드가 걸음마다 이동) |
+| `test_v6_3_dims.py` | 차원 바꾸기 (4/8/16차원) |
+| `test_v6_3_ablation.py` | v6.3 빼기 실험 |
+| `replay.py` | 이전 재생 페이지 (정해진 숫자 10개만 재생). 지금은 `make_viewer.py`가 더 좋음 |
+| `results/` | 모든 실험 결과 표 |
+| `legacy/` | v1 ~ v6.2 등 이전 버전 보관함 |
 
-모든 코드에는 줄마다 한국어 주석이 달려 있습니다.
+모든 파이썬 코드에는 줄마다 한국어 주석이 달려 있습니다.
 
 ## 실행
 
 ```bash
 pip install torch torchvision          # GPU를 쓰려면 pytorch.org에서 CUDA 버전 설치 명령을 받아 사용
-python field_net_v6_3.py               # v6.3 비교 실험
-python test_v6_3_ablation.py           # 빼기 실험
-python replay.py                       # sphere_replay_v6_3.html 생성 → 브라우저로 열기 (마우스로 드래그하면 회전)
+python make_viewer.py                  # 실시간 뷰어 viewer.html 생성 → 더블클릭해서 브라우저로 열기
+python run_overnight2.py               # 최근 실험 다시 돌리기
 ```
 
-MNIST 데이터는 처음 실행할 때 `data/` 폴더에 자동으로 받아집니다.
+MNIST와 Fashion-MNIST 데이터는 처음 실행할 때 `data/` 폴더에 자동으로 받아집니다.
 
 ## 도움을 구합니다
 

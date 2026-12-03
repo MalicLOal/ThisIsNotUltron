@@ -1,0 +1,340 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Field Sphere Net 실시간 뷰어</title>
+<style>
+  :root { --bg:#0f1115; --card:#171a21; --line:#2a2f3a; --text:#e8e9ec; --muted:#9aa0ab; --exc:#ff9f43; --inh:#4ea8ff; --accent:#7ee0b8; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font-family:-apple-system,"Segoe UI","Malgun Gothic","Apple SD Gothic Neo",sans-serif; font-size:15px; line-height:1.6; }
+  header { padding:18px 22px 6px; }
+  h1 { font-size:20px; font-weight:600; margin:0; }
+  .sub { color:var(--muted); font-size:13px; }
+  main { display:grid; grid-template-columns:300px minmax(320px,1fr) 300px; gap:14px; padding:12px 22px 22px; }
+  @media (max-width:1050px){ main { grid-template-columns:1fr; } }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:14px; }
+  .card h2 { font-size:14px; font-weight:600; margin:0 0 10px; color:var(--muted); }
+  button, .seg button { background:#222733; color:var(--text); border:1px solid var(--line); border-radius:8px; padding:6px 10px; font-size:13px; cursor:pointer; font-family:inherit; }
+  button:hover { border-color:#4a5263; }
+  button.on { background:#2d3a35; border-color:var(--accent); color:var(--accent); }
+  .row { display:flex; gap:6px; flex-wrap:wrap; align-items:center; margin:8px 0; }
+  #pad { width:100%; aspect-ratio:1; background:#000; border-radius:8px; touch-action:none; cursor:crosshair; display:block; }
+  #thumbs { display:grid; grid-template-columns:repeat(8,1fr); gap:4px; margin-top:8px; }
+  #thumbs canvas { width:100%; aspect-ratio:1; border-radius:4px; cursor:pointer; border:1px solid transparent; image-rendering:pixelated; }
+  #thumbs canvas.sel { border-color:var(--accent); }
+  #seen { width:84px; height:84px; image-rendering:pixelated; border-radius:6px; background:#000; }
+  #sphere { width:100%; aspect-ratio:1; display:block; border-radius:10px; background:radial-gradient(circle at 50% 45%,#1a1f2a,#0b0d11 70%); cursor:grab; touch-action:none; }
+  input[type=range] { width:100%; accent-color:var(--accent); }
+  .legend { display:flex; gap:14px; font-size:12px; color:var(--muted); flex-wrap:wrap; }
+  .dot { display:inline-block; width:10px; height:10px; border-radius:50%; margin-right:5px; vertical-align:-1px; }
+  #info { font-size:13px; color:var(--muted); min-height:22px; }
+  .bar { display:grid; grid-template-columns:62px 1fr 48px; gap:8px; align-items:center; font-size:13px; margin:3px 0; }
+  .bar .track { background:#222733; border-radius:4px; height:14px; overflow:hidden; }
+  .bar .fill { background:var(--accent); height:100%; width:0; transition:width .15s; }
+  .bar.top .fill { background:var(--exc); }
+  .bar.truth .lab { color:var(--accent); }
+  #answer { font-size:34px; font-weight:700; margin:2px 0 0; }
+  #answerSub { color:var(--muted); font-size:13px; }
+  #chart { width:100%; height:150px; display:block; }
+  .help { grid-column:1 / -1; color:#c9ccd3; font-size:14px; }
+  .help b { color:var(--text); }
+  .help li { margin:4px 0; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Field Sphere Net 실시간 뷰어</h1>
+  <div class="sub" id="modelInfo">모델 불러오는 중…</div>
+</header>
+<main>
+  <section class="card">
+    <h2>1. 입력 — 그리거나 고르기</h2>
+    <div class="row seg" id="dsBtns"></div>
+    <canvas id="pad" width="280" height="280"></canvas>
+    <div class="row">
+      <button id="clearBtn">지우기</button>
+      <span class="sub">모델이 보는 28×28 그림 →</span>
+      <canvas id="seen" width="28" height="28"></canvas>
+    </div>
+    <div class="sub">시험 이미지 (누르면 불러옴)</div>
+    <div id="thumbs"></div>
+  </section>
+
+  <section class="card">
+    <h2>2. 구 안에서 일어나는 일 — 끌어서 돌리기, 노드 누르기</h2>
+    <canvas id="sphere" width="700" height="700"></canvas>
+    <div class="row">
+      <button id="playBtn">▶ 재생</button>
+      <span id="stepLabel" style="min-width:150px">걸음 12 / 12</span>
+    </div>
+    <input type="range" id="step" min="0" max="12" value="12">
+    <div class="row seg" id="regionBtns">
+      <button data-r="all" class="on">전체</button>
+      <button data-r="0">겉면</button>
+      <button data-r="1">중간</button>
+      <button data-r="2">핵심</button>
+      <button id="spinBtn" class="on">자동 회전</button>
+    </div>
+    <div class="legend">
+      <span><span class="dot" style="background:var(--exc)"></span>흥분 노드 (켜지면 주황)</span>
+      <span><span class="dot" style="background:var(--inh)"></span>억제 노드 (켜지면 파랑)</span>
+      <span>밝고 클수록 강하게 켜짐</span>
+    </div>
+    <div id="info">노드를 누르면 그 노드의 장이 닿는 곳을 선으로 보여 줘요.</div>
+  </section>
+
+  <section class="card">
+    <h2>3. 답이 정해지는 과정</h2>
+    <div id="answer">?</div>
+    <div id="answerSub">걸음 12까지 읽은 답</div>
+    <div id="bars" style="margin-top:10px"></div>
+    <h2 style="margin-top:16px">영역별 켜진 정도 (걸음마다)</h2>
+    <canvas id="chart" width="560" height="300"></canvas>
+    <div class="legend">
+      <span><span class="dot" style="background:#ffd166"></span>겉면</span>
+      <span><span class="dot" style="background:#ef476f"></span>중간</span>
+      <span><span class="dot" style="background:#7ee0b8"></span>핵심</span>
+    </div>
+  </section>
+
+  <section class="card help">
+    <h2>이 화면 읽는 법</h2>
+    <ul>
+      <li><b>눈:</b> 노드마다 이미지 위의 작은 줄무늬 덩어리 하나를 봐요. 그 자리의 밝기 패턴(가장자리, 결)이 맞으면 켜져요. 걸음 0이 바로 이 "눈으로 받은 직후" 모습이에요.</li>
+      <li><b>퍼짐:</b> 걸음마다 켜진 노드가 자기 장(타원체 모양의 영향 범위)에 들어온 이웃에게 신호를 보내요. 흥분 노드는 이웃을 켜고, 억제 노드는 이웃을 끄려고 해요.</li>
+      <li><b>피로:</b> 오래 켜진 노드는 지쳐서 장이 좁아지고 덜 켜져요. 그래서 신호가 한곳에 머물지 않고 퍼지거나 줄어들어요.</li>
+      <li><b>답:</b> 12걸음 동안 구 전체의 상태를 걸음별 비중으로 섞어서 0~9(또는 옷 종류) 점수를 내요. 오른쪽 막대는 "그 걸음까지만 보고 답한다면"의 확률이에요.</li>
+      <li>이 페이지는 학습된 모델을 그대로 담아서 브라우저가 직접 계산해요. 연결 표를 정수로 줄여 담아서, 파이썬 결과와 아주 드물게 답이 다를 수 있어요.</li>
+    </ul>
+  </section>
+</main>
+
+<script>
+const DATA = __MODEL_DATA__;
+
+// ---------- 글자(base64) → 숫자 배열 ----------
+function dec(s, T) { const b = atob(s), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return new T(u.buffer); }
+function prep(m) {
+  const n = m.n;
+  return { name: m.name, classes: m.classes, acc: m.acc, n, nSurf: m.nSurf, nMid: m.nMid,
+    pos: dec(m.pos, Float32Array), inh: dec(m.inh, Uint8Array),
+    E: dec(m.E.q, Int8Array), Es: dec(m.E.s, Float32Array),
+    Ww: dec(m.Ww.q, Int8Array), Wws: dec(m.Ww.s, Float32Array),
+    Wn: dec(m.Wn.q, Int8Array), Wns: dec(m.Wn.s, Float32Array),
+    gain: dec(m.gain, Float32Array), bias: dec(m.bias, Float32Array), brake: dec(m.brake, Float32Array),
+    keep: dec(m.keep, Float32Array), hold: dec(m.hold, Float32Array), stepw: m.stepw,
+    R: dec(m.R, Float32Array), Rb: m.Rb,
+    sx: dec(m.samples.x, Uint8Array), sy: m.samples.y,
+    region: Uint8Array.from({ length: n }, (_, i) => i < m.nSurf ? 0 : (i < m.nSurf + m.nMid ? 1 : 2)) };
+}
+const MODELS = DATA.models.map(prep);
+let MD = MODELS[0];
+
+// ---------- 모델 계산 (파이썬 forward와 같은 순서) ----------
+let states = [], drive0 = null, curX = new Float32Array(784), truth = -1;
+function forward(x) {
+  const n = MD.n, steps = MD.stepw.length;
+  const drive = new Float32Array(n);
+  for (let p = 0; p < 784; p++) { const xp = x[p]; if (xp === 0) continue; const c = xp * MD.Es[p], off = p * n; for (let j = 0; j < n; j++) drive[j] += c * MD.E[off + j]; }
+  let s = new Float32Array(n), tired = new Float32Array(n);
+  const out = [];
+  const vis0 = new Float32Array(n); for (let j = 0; j < n; j++) vis0[j] = Math.tanh(Math.max(drive[j] + MD.bias[j], 0));
+  out.push(vis0);
+  for (let t = 0; t < steps; t++) {
+    const spread = new Float32Array(n);
+    for (let i = 0; i < n; i++) {
+      const si = s[i]; if (si === 0) continue;
+      const mix = tired[i] / (1 + tired[i]);
+      const a = si * (1 - mix) * MD.Wws[i], b = si * mix * MD.Wns[i], off = i * n;
+      for (let j = 0; j < n; j++) spread[j] += a * MD.Ww[off + j] + b * MD.Wn[off + j];
+    }
+    const ns = new Float32Array(n), nt = new Float32Array(n);
+    for (let j = 0; j < n; j++) {
+      const u = MD.gain[j] * spread[j] + drive[j] + MD.bias[j] - MD.brake[j] * tired[j];
+      const fire = Math.tanh(Math.max(u, 0));
+      ns[j] = MD.hold[j] * s[j] + (1 - MD.hold[j]) * fire;
+      nt[j] = MD.keep[j] * tired[j] + fire;
+    }
+    s = ns; tired = nt; out.push(s);
+  }
+  return out;
+}
+function readout(upto) {
+  // 걸음 1~upto의 상태를 걸음별 비중으로 섞어서 답 점수 → 확률
+  const n = MD.n, avg = new Float32Array(n); let wsum = 0;
+  for (let t = 1; t <= upto; t++) { const w = MD.stepw[t - 1]; wsum += w; const st = states[t]; for (let j = 0; j < n; j++) avg[j] += w * st[j]; }
+  const logit = new Array(10).fill(0);
+  if (upto === 0) return logit.map(() => 0.1);
+  for (let k = 0; k < 10; k++) { let z = MD.Rb[k]; const off = k * n; for (let j = 0; j < n; j++) z += MD.R[off + j] * avg[j] / wsum; logit[k] = z; }
+  const mx = Math.max(...logit), e = logit.map(z => Math.exp(z - mx)), sum = e.reduce((a, b) => a + b, 0);
+  return e.map(v => v / sum);
+}
+
+// ---------- 입력: 그리기 판 ----------
+const pad = document.getElementById('pad'), pctx = pad.getContext('2d', { willReadFrequently: true });
+const seen = document.getElementById('seen'), sctx = seen.getContext('2d');
+let drawing = false, last = null, dirty = false, fromSample = false;
+function clearPad() { pctx.fillStyle = '#000'; pctx.fillRect(0, 0, 280, 280); }
+function padPos(e) { const r = pad.getBoundingClientRect(), t = e.touches ? e.touches[0] : e; return [(t.clientX - r.left) * 280 / r.width, (t.clientY - r.top) * 280 / r.height]; }
+function stroke(p) { pctx.strokeStyle = '#fff'; pctx.lineWidth = 20; pctx.lineCap = 'round'; pctx.lineJoin = 'round'; pctx.beginPath(); pctx.moveTo(...(last || p)); pctx.lineTo(...p); pctx.stroke(); last = p; fromSample = false; dirty = true; }
+pad.addEventListener('pointerdown', e => { drawing = true; last = null; pad.setPointerCapture(e.pointerId); stroke(padPos(e)); });
+pad.addEventListener('pointermove', e => { if (drawing) stroke(padPos(e)); });
+pad.addEventListener('pointerup', () => { drawing = false; last = null; });
+document.getElementById('clearBtn').onclick = () => { clearPad(); curX = new Float32Array(784); truth = -1; selThumb(-1); run(); };
+setInterval(() => { if (dirty) { dirty = false; padToInput(); run(); } }, 120);
+
+function padToInput() {
+  // MNIST처럼: 그린 부분을 20x20 안에 맞추고, 무게중심이 28x28 가운데 오도록 놓기
+  const img = pctx.getImageData(0, 0, 280, 280).data;
+  let x0 = 280, y0 = 280, x1 = -1, y1 = -1;
+  for (let y = 0; y < 280; y++) for (let x = 0; x < 280; x++) if (img[(y * 280 + x) * 4] > 30) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+  curX = new Float32Array(784);
+  if (x1 < 0) return;
+  const w = x1 - x0 + 1, h = y1 - y0 + 1, sc = 20 / Math.max(w, h);
+  const tw = Math.max(1, Math.round(w * sc)), th = Math.max(1, Math.round(h * sc));
+  const tmp = document.createElement('canvas'); tmp.width = tw; tmp.height = th;
+  const tc = tmp.getContext('2d'); tc.imageSmoothingQuality = 'high'; tc.drawImage(pad, x0, y0, w, h, 0, 0, tw, th);
+  const d = tc.getImageData(0, 0, tw, th).data;
+  let mx = 0, my = 0, ms = 0;
+  for (let y = 0; y < th; y++) for (let x = 0; x < tw; x++) { const v = d[(y * tw + x) * 4] / 255; mx += v * x; my += v * y; ms += v; }
+  const ox = Math.round(14 - mx / ms), oy = Math.round(14 - my / ms);
+  for (let y = 0; y < th; y++) for (let x = 0; x < tw; x++) { const X = x + ox, Y = y + oy; if (X >= 0 && X < 28 && Y >= 0 && Y < 28) curX[Y * 28 + X] = Math.max(curX[Y * 28 + X], d[(y * tw + x) * 4] / 255); }
+  truth = -1;
+}
+function showSeen() {
+  const id = sctx.createImageData(28, 28);
+  for (let p = 0; p < 784; p++) { const v = Math.round(curX[p] * 255); id.data[p * 4] = id.data[p * 4 + 1] = id.data[p * 4 + 2] = v; id.data[p * 4 + 3] = 255; }
+  sctx.putImageData(id, 0, 0);
+}
+
+// ---------- 시험 이미지 ----------
+const thumbs = document.getElementById('thumbs');
+function buildThumbs() {
+  thumbs.innerHTML = '';
+  const k = MD.sy.length;
+  for (let i = 0; i < k; i++) {
+    const c = document.createElement('canvas'); c.width = 28; c.height = 28; const cx = c.getContext('2d'), id = cx.createImageData(28, 28);
+    for (let p = 0; p < 784; p++) { const v = MD.sx[i * 784 + p]; id.data[p * 4] = id.data[p * 4 + 1] = id.data[p * 4 + 2] = v; id.data[p * 4 + 3] = 255; }
+    cx.putImageData(id, 0, 0); c.title = MD.classes[MD.sy[i]]; c.onclick = () => loadSample(i); thumbs.appendChild(c);
+  }
+}
+function selThumb(i) { [...thumbs.children].forEach((c, j) => c.classList.toggle('sel', j === i)); }
+function loadSample(i) {
+  curX = new Float32Array(784); for (let p = 0; p < 784; p++) curX[p] = MD.sx[i * 784 + p] / 255;
+  truth = MD.sy[i]; fromSample = true; selThumb(i);
+  const tmp = document.createElement('canvas'); tmp.width = 28; tmp.height = 28; tmp.getContext('2d').drawImage(thumbs.children[i], 0, 0);
+  clearPad(); pctx.imageSmoothingEnabled = true; pctx.drawImage(tmp, 0, 0, 280, 280);
+  run();
+}
+
+// ---------- 3D 구 그리기 ----------
+const cv = document.getElementById('sphere'), ctx = cv.getContext('2d');
+let yaw = 0.5, pitch = -0.25, spin = true, region = 'all', sel = -1, proj = [];
+function render() {
+  const W = cv.width, H = cv.height, n = MD.n, st = states[curStep] || new Float32Array(n);
+  ctx.clearRect(0, 0, W, H);
+  const cy = Math.cos(yaw), sy = Math.sin(yaw), cp = Math.cos(pitch), sp = Math.sin(pitch), R = W * 0.4;
+  proj = [];
+  for (let i = 0; i < n; i++) {
+    if (region !== 'all' && MD.region[i] != region) continue;
+    let x = MD.pos[i * 3], y = -MD.pos[i * 3 + 1], z = MD.pos[i * 3 + 2];
+    const x2 = cy * x + sy * z, z2 = -sy * x + cy * z;
+    const y3 = cp * y - sp * z2, z3 = sp * y + cp * z2;
+    const f = 2.6 / (2.6 + z3);
+    proj.push({ i, X: W / 2 + x2 * R * f, Y: H / 2 + y3 * R * f, z: z3, f });
+  }
+  proj.sort((a, b) => b.z - a.z);
+  for (const p of proj) {
+    const a = Math.min(1, st[p.i]), inh = MD.inh[p.i];
+    const depth = 0.35 + 0.65 * (1 - (p.z + 1) / 2);
+    const r = (1.6 + 4.2 * a) * p.f * (W / 700);
+    const base = inh ? [78, 168, 255] : [255, 159, 67];
+    const g = [70, 76, 90];
+    const c = g.map((v, k) => Math.round(v + (base[k] - v) * Math.min(1, a * 1.4)));
+    ctx.globalAlpha = (0.18 + 0.82 * a) * depth + 0.05;
+    ctx.fillStyle = `rgb(${c[0]},${c[1]},${c[2]})`;
+    ctx.beginPath(); ctx.arc(p.X, p.Y, r, 0, 6.283); ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+  if (sel >= 0) drawLinks();
+}
+function drawLinks() {
+  // 고른 노드의 장이 가장 세게 닿는 노드 16개를 선으로
+  const n = MD.n, off = sel * n, sc = MD.Wws[sel], arr = [];
+  for (let j = 0; j < n; j++) if (j !== sel) arr.push([Math.abs(MD.Ww[off + j]), j]);
+  arr.sort((a, b) => b[0] - a[0]);
+  const P = {}; for (const p of proj) P[p.i] = p;
+  const me = P[sel]; if (!me) return;
+  const col = MD.inh[sel] ? '78,168,255' : '255,159,67';
+  for (const [v, j] of arr.slice(0, 16)) { const q = P[j]; if (!q) continue; ctx.strokeStyle = `rgba(${col},${0.25 + 0.6 * v / 127})`; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(me.X, me.Y); ctx.lineTo(q.X, q.Y); ctx.stroke(); }
+  ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(me.X, me.Y, 9, 0, 6.283); ctx.stroke();
+}
+let dragging = false, moved = false, lp = null;
+cv.addEventListener('pointerdown', e => { dragging = true; moved = false; lp = [e.clientX, e.clientY]; cv.setPointerCapture(e.pointerId); });
+cv.addEventListener('pointermove', e => { if (!dragging) return; const dx = e.clientX - lp[0], dy = e.clientY - lp[1]; if (Math.abs(dx) + Math.abs(dy) > 3) moved = true; yaw += dx * 0.01; pitch = Math.max(-1.5, Math.min(1.5, pitch + dy * 0.01)); lp = [e.clientX, e.clientY]; render(); });
+cv.addEventListener('pointerup', e => {
+  dragging = false; if (moved) return;
+  const r = cv.getBoundingClientRect(), X = (e.clientX - r.left) * cv.width / r.width, Y = (e.clientY - r.top) * cv.height / r.height;
+  let best = -1, bd = 400;
+  for (let k = proj.length - 1; k >= 0; k--) { const p = proj[k], d = (p.X - X) ** 2 + (p.Y - Y) ** 2; if (d < bd) { bd = d; best = p.i; break; } }
+  sel = best; updateInfo(); render();
+});
+function updateInfo() {
+  const el = document.getElementById('info');
+  if (sel < 0) { el.textContent = '노드를 누르면 그 노드의 장이 닿는 곳을 선으로 보여 줘요.'; return; }
+  const reg = ['겉면', '중간', '핵심'][MD.region[sel]], kind = MD.inh[sel] ? '억제 노드 (닿는 이웃을 끄려 함)' : '흥분 노드 (닿는 이웃을 켜려 함)';
+  const a = (states[curStep] || [])[sel] || 0;
+  el.textContent = `노드 ${sel}번 · ${reg} · ${kind} · 지금 켜진 정도 ${(a * 100).toFixed(0)}%`;
+}
+
+// ---------- 걸음 조절 ----------
+let curStep = 12, playing = null;
+const stepEl = document.getElementById('step'), stepLabel = document.getElementById('stepLabel');
+stepEl.oninput = () => { curStep = +stepEl.value; refresh(); };
+document.getElementById('playBtn').onclick = () => {
+  if (playing) { clearInterval(playing); playing = null; document.getElementById('playBtn').textContent = '▶ 재생'; return; }
+  document.getElementById('playBtn').textContent = '⏸ 멈춤'; curStep = 0;
+  playing = setInterval(() => { stepEl.value = curStep; refresh(); if (curStep >= 12) { clearInterval(playing); playing = null; document.getElementById('playBtn').textContent = '▶ 재생'; } curStep++; if (curStep > 12) curStep = 12; }, 450);
+};
+document.querySelectorAll('#regionBtns button[data-r]').forEach(b => b.onclick = () => { region = b.dataset.r; document.querySelectorAll('#regionBtns button[data-r]').forEach(x => x.classList.toggle('on', x === b)); render(); });
+document.getElementById('spinBtn').onclick = e => { spin = !spin; e.target.classList.toggle('on', spin); };
+
+// ---------- 답 막대, 영역 그래프 ----------
+function drawBars() {
+  const pr = readout(curStep), top = pr.indexOf(Math.max(...pr));
+  document.getElementById('answer').textContent = curStep === 0 ? '?' : MD.classes[top];
+  document.getElementById('answerSub').textContent = curStep === 0 ? '걸음 0: 아직 퍼지기 전 (눈으로 받은 직후)' : `걸음 ${curStep}까지 읽은 답 · 확신 ${(pr[top] * 100).toFixed(0)}%` + (truth >= 0 ? ` · 정답 ${MD.classes[truth]}` : '');
+  const box = document.getElementById('bars'); box.innerHTML = '';
+  pr.forEach((p, k) => { const d = document.createElement('div'); d.className = 'bar' + (k === top && curStep > 0 ? ' top' : '') + (k === truth ? ' truth' : ''); d.innerHTML = `<span class="lab">${MD.classes[k]}</span><span class="track"><span class="fill" style="width:${(p * 100).toFixed(1)}%"></span></span><span>${(p * 100).toFixed(0)}%</span>`; box.appendChild(d); });
+}
+function drawChart() {
+  const c = document.getElementById('chart'), g = c.getContext('2d'), W = c.width, H = c.height, L = 40, B = 30, T = 14, RM = 24;
+  g.clearRect(0, 0, W, H);
+  const mean = [0, 1, 2].map(r => states.map(st => { let s = 0, k = 0; for (let j = 0; j < MD.n; j++) if (MD.region[j] === r) { s += st[j]; k++; } return s / k; }));
+  const mx = Math.max(0.05, ...mean.flat());
+  g.strokeStyle = '#2a2f3a'; g.fillStyle = '#9aa0ab'; g.font = '20px sans-serif'; g.lineWidth = 1;
+  for (let t = 0; t <= 12; t += 3) { const x = L + (W - L - RM) * t / 12; g.fillText(t, x - (t > 9 ? 11 : 6), H - 6); }
+  g.fillText((mx * 100).toFixed(0) + '%', 0, T + 8);
+  g.beginPath(); g.moveTo(L, T); g.lineTo(L, H - B); g.lineTo(W - RM, H - B); g.stroke();
+  const cols = ['#ffd166', '#ef476f', '#7ee0b8'];
+  mean.forEach((arr, r) => { g.strokeStyle = cols[r]; g.lineWidth = 3; g.beginPath(); arr.forEach((v, t) => { const x = L + (W - L - RM) * t / 12, y = H - B - (H - B - T) * v / mx; t ? g.lineTo(x, y) : g.moveTo(x, y); }); g.stroke(); });
+  const xs = L + (W - L - RM) * curStep / 12; g.strokeStyle = 'rgba(255,255,255,.5)'; g.setLineDash([6, 6]); g.beginPath(); g.moveTo(xs, T); g.lineTo(xs, H - B); g.stroke(); g.setLineDash([]);
+}
+function refresh() { stepLabel.textContent = curStep === 0 ? '걸음 0 / 12 (눈으로 받은 직후)' : `걸음 ${curStep} / 12`; render(); drawBars(); drawChart(); updateInfo(); }
+function run() { states = forward(curX); showSeen(); refresh(); }
+
+// ---------- 모델(데이터셋) 바꾸기 ----------
+const dsBtns = document.getElementById('dsBtns');
+MODELS.forEach((m, k) => { const b = document.createElement('button'); b.textContent = m.name === 'MNIST' ? '손글씨 숫자 (MNIST)' : (m.name === 'FashionMNIST' ? '옷 (Fashion)' : m.name); b.onclick = () => useModel(k); dsBtns.appendChild(b); });
+function useModel(k) {
+  MD = MODELS[k]; sel = -1;
+  [...dsBtns.children].forEach((b, j) => b.classList.toggle('on', j === k));
+  document.getElementById('modelInfo').textContent = `노드 ${MD.n.toLocaleString()}개 (억제 노드 ${MD.inh.reduce((a, b) => a + b, 0)}개) · 12걸음 · 시험 정확도 ${(MD.acc * 100).toFixed(1)}% · 모델 계산은 이 브라우저 안에서 직접 함`;
+  buildThumbs(); clearPad(); loadSample(0);
+}
+function loop() { if (spin && !dragging) { yaw += 0.004; render(); } requestAnimationFrame(loop); }
+useModel(0); loop();
+</script>
+</body>
+</html>
