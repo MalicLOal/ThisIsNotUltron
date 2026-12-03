@@ -62,12 +62,16 @@ All numbers are test accuracy: mean of 3 seeds (min–max), 5 epochs, Adam lr 3e
   - A 320-node v6.6 (10.9k params) beats a same-size MLP on MNIST by 3.6 points (97.38% vs 93.75%) and now edges it on Fashion (84.80% vs 84.03%, overlapping ranges).
   - Multi-channel nodes (each node holds several numbers) did not beat simply adding nodes at the same parameter count.
   - Small CNN (42k params, 5 epochs): MNIST 98.75%, Fashion 88.66%.
+- **Overnight run 2 (`run_overnight2.py`): the eyes WERE the Fashion bottleneck.** → [results/overnight_2.txt](results/overnight_2.txt)
+  - Fashion, v6.6, only 5 epochs: plain blob eyes 85.43% → Gabor eyes with dense starting stripes (start frequency 3, random phase) **89.79%** (89.68–90.01), above a same-size small CNN at 5 epochs (88.66%). Even keeping the old low frequency but randomizing the phase gives 88.26%: a random phase splits each blob into a bright-side/dark-side edge detector.
+  - A cosine learning-rate schedule removes most seed-to-seed variance (Fashion std 0.63 → 0.14 points) but barely moves the mean.
+  - A 320-node sphere (10.9k params, 20 epochs, cosine) beats an MLP twice its size on both datasets (Fashion 87.20% vs 86.75%, MNIST 98.30% vs 96.50%, non-overlapping ranges), and on MNIST even beats the 48.5k MLP (97.37%).
 - **v6.4: a leaky state rescues long recurrence on MNIST.** Keeping ~27% of the previous state each step (learned per node) lifts 12-step MNIST from 95.88% to 97.00%. At 4 steps, v6.4 reaches 97.62% (all 3 seeds above v6.3 rerun in the same session). On Fashion-MNIST, 4-step v6.4 now ties the MLP (85.93 vs 86.01), but 12 steps still collapse (83.14%). → [results/v6_4.txt](results/v6_4.txt)
 
 ## Limitations
 
 - Only MNIST and Fashion-MNIST so far. MNIST is easy, so margins at ~49k params are small.
-- On Fashion-MNIST, the sphere ties a same-size MLP and stays below a same-size small CNN (88.3% vs 89.7% at 20 epochs), with large seed-to-seed variance.
+- On Fashion-MNIST with plain blob eyes, the sphere only ties a same-size MLP. Gabor eyes fix this at 5 epochs; the 20-epoch Gabor + cosine run against the CNN (90.55%) is still to be done. Note that Gabor eyes are a hand-designed image prior, like convolution in a CNN.
 - Computing fields for all N² pairs makes training slower than an MLP of the same size (about 3× at 1,280 nodes).
 - Long recurrence (12+ steps) degrades with full backprop. Step-local learning removes the collapse, but longer thinking does not (yet) add accuracy.
 - This is nowhere near a language model. Scaling to language is the long-term goal, not a claim.
