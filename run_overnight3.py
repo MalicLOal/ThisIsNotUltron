@@ -23,6 +23,11 @@ import traceback                     # 오류 내용 출력
 import torch                         # PyTorch 본체
 import torch.nn as nn                # 신경망 부품
 import torch.nn.functional as F      # 오차 계산, 이미지 돌리기
+try:                                 # 저장소 폴더가 아닌 곳(예전 파일이 있는 홈 폴더 등)에서 실행했는지 확인
+    from test_v6_3_efficiency import save_progress as _check   # 최신 파일에만 있는 기능
+except ImportError:                  # 없으면 예전 파일을 불러온 것
+    raise SystemExit('\n[안내] 예전 버전 파일을 불러왔어요. 저장소 폴더에서 실행하세요:\n'
+                     '  cd ~\\ThisIsNotUltron\n  git pull\n  python run_overnight3.py\n')
 import field_net_v6_3 as M           # 노드 수 설정, MLP
 import field_net_v6_6 as V6          # v6.6 (흥분/억제 분리 + 즉시 학습)
 from run_overnight2 import train_eval, gabor_net, get_data, set_nodes, small_cnn, SMOKE   # 2탄에서 만든 도구들
