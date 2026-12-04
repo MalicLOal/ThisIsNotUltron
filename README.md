@@ -86,6 +86,7 @@ All numbers are test accuracy: mean of 3 seeds (min–max), 5 epochs, Adam lr 3e
 | `field_net_v6_4.py` | v6.4: Gabor eyes + leaky state + learned step weights |
 | `field_net_v6_3.py` | v6.3: the backbone (node layout, fields, training loop) |
 | `run_overnight.py` | overnight run 1: small sphere, CNN baseline, Gabor check, multi-channel nodes, 20 epochs |
+| `run_overnight3.py` | overnight run 3: head-to-head vs CNN, corrupted images, small size, few data, a single modality-agnostic input, sequential MNIST (memory), with automatic verdicts |
 | `run_overnight2.py` | overnight run 2: cosine LR schedule, Gabor retest, small sphere at 20 epochs |
 | `test_v6_3_efficiency.py` | small sphere vs same-size MLP, field-strength scaling, Fashion-MNIST |
 | `test_v6_3_nodes.py` | node-count scaling (320 to 2,560) vs a parameter-matched MLP |
