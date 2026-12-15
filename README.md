@@ -66,6 +66,14 @@ All numbers are test accuracy: mean of 3 seeds (min–max), 5 epochs, Adam lr 3e
   - Fashion, v6.6, only 5 epochs: plain blob eyes 85.43% → Gabor eyes with dense starting stripes (start frequency 3, random phase) **89.79%** (89.68–90.01), above a same-size small CNN at 5 epochs (88.66%). Even keeping the old low frequency but randomizing the phase gives 88.26%: a random phase splits each blob into a bright-side/dark-side edge detector.
   - A cosine learning-rate schedule removes most seed-to-seed variance (Fashion std 0.63 → 0.14 points) but barely moves the mean.
   - A 320-node sphere (10.9k params, 20 epochs, cosine) beats an MLP twice its size on both datasets (Fashion 87.20% vs 86.75%, MNIST 98.30% vs 96.50%, non-overlapping ranges), and on MNIST even beats the 48.5k MLP (97.37%).
+- **Overnight run 3 (`run_overnight3.py`): head-to-head with small CNNs, 20 epochs, cosine.** → [results/overnight_3.txt](results/overnight_3.txt)
+  - Fashion: sphere wins at both sizes (43k: 91.37% vs 90.54%; 11k: 89.94% vs 88.24%). MNIST: tie.
+  - Sphere degrades less under translation (MNIST 4 px shift: 48.7% vs 42.9%); CNN is equal or better under rotation and noise. No advantage with 1k training images. A modality-free "position + value" input is below Gabor eyes. Sequential MNIST: LSTM 98.77% vs sphere best 95.65%.
+- **Overnight run 4 (`run_overnight4.py`): V6_CC growing sphere.** → [results/overnight_4.txt](results/overnight_4.txt)
+  - Growing 320 → 640 nodes is below a sphere born with 640 on Fashion (90.50% vs 90.69%), tie on MNIST. Splitting busy nodes ties random splitting. Schedule-Free AdamW does not beat Adam + cosine.
+- **Strong CNN baseline (`run_strong_cnn.py`): BatchNorm + dropout, ±2 px shift augmentation for every model.** → [results/strong_cnn.txt](results/strong_cnn.txt)
+  - Fashion: sphere still wins at both sizes (43k: 90.19% vs 89.85%; 11k: 88.42% vs 87.10%; non-overlapping ranges). MNIST: tie (99.20% vs 99.30%; 98.86% vs 98.78%).
+  - Shift augmentation slightly hurt every model at 20 epochs. The sphere trains ~3× slower than a same-size CNN (2.3 vs 0.8 min per model).
 - **v6.4: a leaky state rescues long recurrence on MNIST.** Keeping ~27% of the previous state each step (learned per node) lifts 12-step MNIST from 95.88% to 97.00%. At 4 steps, v6.4 reaches 97.62% (all 3 seeds above v6.3 rerun in the same session). On Fashion-MNIST, 4-step v6.4 now ties the MLP (85.93 vs 86.01), but 12 steps still collapse (83.14%). → [results/v6_4.txt](results/v6_4.txt)
 
 ## Limitations
