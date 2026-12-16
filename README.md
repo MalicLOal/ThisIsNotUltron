@@ -74,6 +74,10 @@ All numbers are test accuracy: mean of 3 seeds (min–max), 5 epochs, Adam lr 3e
 - **Strong CNN baseline (`run_strong_cnn.py`): BatchNorm + dropout, ±2 px shift augmentation for every model.** → [results/strong_cnn.txt](results/strong_cnn.txt)
   - Fashion: sphere still wins at both sizes (43k: 90.19% vs 89.85%; 11k: 88.42% vs 87.10%; non-overlapping ranges). MNIST: tie (99.20% vs 99.30%; 98.86% vs 98.78%).
   - Shift augmentation slightly hurt every model at 20 epochs. The sphere trains ~3× slower than a same-size CNN (2.3 vs 0.8 min per model).
+- **CIFAR-10 (`run_cifar10.py`): color sphere (3 color weights per node) vs parameter-matched strong CNN.** → [results/cifar10.txt](results/cifar10.txt)
+  - Small (12k): sphere wins clearly (no aug 60.61% vs 57.60%; flip+shift 61.46% vs 57.33%).
+  - Large (47k): sphere loses without augmentation (66.53% vs 67.49%), ties with it (68.22% vs 67.79%).
+  - Color weights matter: color sphere 66.53% vs grayscale sphere 60.14%.
 - **v6.4: a leaky state rescues long recurrence on MNIST.** Keeping ~27% of the previous state each step (learned per node) lifts 12-step MNIST from 95.88% to 97.00%. At 4 steps, v6.4 reaches 97.62% (all 3 seeds above v6.3 rerun in the same session). On Fashion-MNIST, 4-step v6.4 now ties the MLP (85.93 vs 86.01), but 12 steps still collapse (83.14%). → [results/v6_4.txt](results/v6_4.txt)
 
 ## Limitations
